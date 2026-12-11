@@ -1,0 +1,221 @@
+.settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.settings-nav-heading {
+    padding: 0 8px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--discord-text-muted);
+}
+
+.settings-nav-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--discord-radius-sm);
+    background-color: transparent;
+    color: var(--discord-channel-default);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+}
+
+.settings-nav-item:hover {
+    background-color: var(--discord-hover);
+    color: var(--discord-text-normal);
+    text-decoration: none;
+}
+
+.settings-nav-item.is-active {
+    background-color: var(--discord-selected);
+    color: var(--discord-text-strong);
+}
+
+.settings-nav-item.is-danger,
+.settings-nav-item.is-danger:hover {
+    color: var(--discord-text-critical);
+}
+
+.settings-nav-divider {
+    height: 1px;
+    margin: 8px;
+    background-color: var(--discord-border-subtle);
+}
+
+.settings-page {
+    padding: 8px 16px 80px;
+}
+
+.settings-content {
+    width: 100%;
+    max-width: 740px;
+}
+
+.settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.settings-title {
+    margin: 0;
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--discord-text-strong);
+}
+
+.settings-close:hover {
+    text-decoration: none;
+}
+
+.settings-card {
+    margin-bottom: 24px;
+    border: 1px solid var(--discord-border-subtle);
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-bg-tertiary);
+    overflow: hidden;
+}
+
+.settings-card-body {
+    padding: 16px;
+}
+
+.settings-card-title {
+    margin: 0 0 8px;
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--discord-text-strong);
+}
+
+.settings-banner {
+    height: 100px;
+    background-color: var(--discord-bg-surface-high);
+    background-size: cover;
+    background-position: center;
+}
+
+.settings-avatar {
+    width: 80px;
+    height: 80px;
+    margin-top: -40px;
+    border: 6px solid var(--discord-bg-tertiary);
+    border-radius: 50%;
+    object-fit: cover;
+    background-color: var(--discord-bg-tertiary);
+}
+
+.settings-field-box {
+    padding: 12px 16px;
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-bg-surface-high);
+}
+
+.settings-content .auth-label {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--discord-text-normal);
+}
+
+.settings-content .auth-input {
+    height: auto;
+    min-height: 40px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    padding-left: 12px;
+}
+
+.settings-card-danger {
+    border-color: var(--discord-border-strong);
+}
+
+.settings-card-danger .settings-card-title {
+    color: var(--discord-text-critical);
+}
+
+@media (max-width: 767.98px) {
+    .settings-page {
+        padding: 16px;
+    }
+}
+
+.server-settings-content {
+    min-height: 80vh;
+}
+
+.server-settings-body {
+    display: flex;
+    gap: 24px;
+}
+
+.server-settings-nav {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 220px;
+    gap: 2px;
+}
+
+.server-settings-panels {
+    flex: 1;
+    min-width: 0;
+}
+
+#serverSettingsModal .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--discord-radius-sm);
+    background-color: transparent;
+    color: var(--discord-channel-default);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 500;
+    text-align: left;
+}
+
+#serverSettingsModal .nav-link:hover {
+    background-color: var(--discord-hover);
+    color: var(--discord-text-normal);
+}
+
+#serverSettingsModal .nav-link.active {
+    background-color: var(--discord-selected);
+    color: var(--discord-text-strong);
+}
+
+#serverSettingsModal .nav-link.is-danger,
+#serverSettingsModal .nav-link.is-danger:hover {
+    color: var(--discord-text-critical);
+}
+
+@media (max-width: 767.98px) {
+    .server-settings-body {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .server-settings-nav {
+        flex: 0 0 auto;
+        flex-direction: row;
+        overflow-x: auto;
+    }
+
+    #serverSettingsModal .nav-link {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+}
