@@ -2,43 +2,38 @@
 
 namespace Database\Factories;
 
+use App\Enums\PresenceStatus;
+use App\Enums\SecurityQuestion;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
-/**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
- */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
-    protected static ?string $password;
-
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
-        return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
-        ];
-    }
+        $username = strtolower(fake()->unique()->userName());
+        $cleanUsername = preg_replace('/[^a-z0-9_]/', '', $username);
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
-        ]);
+        if (! is_string($cleanUsername) || strlen($cleanUsername) < 3) {
+            $cleanUsername = 'user' . random_int(100, 999);
+        }
+
+        return [
+            'username' => substr($cleanUsername, 0, 24),
+            'discriminator' => str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT),
+            'display_name' => fake()->name(),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => Hash::make('password123'),
+            'google_id' => null,
+            'avatar_path' => null,
+            'banner_path' => null,
+            'bio' => fake()->sentence(),
+            'security_question' => SecurityQuestion::FirstPet->value,
+            'security_answer_hash' => Hash::make('fluffy'),
+            'presence_status' => PresenceStatus::Offline,
+            'last_active_at' => now(),
+            'remember_token' => Str::random(10)
+        ];
     }
 }
