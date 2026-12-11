@@ -1,0 +1,605 @@
+.chat-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    position: relative;
+}
+
+.chat-feed {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.5rem 0 1.5rem;
+    scrollbar-gutter: stable;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-feed,
+.chat-emoji-picker {
+    scrollbar-color: transparent transparent;
+}
+
+.chat-feed:hover,
+.chat-feed.is-scrolling,
+.chat-emoji-picker:hover {
+    scrollbar-color: var(--discord-border-strong) transparent;
+}
+
+.chat-message-row {
+    position: relative;
+    padding: 0.125rem 1rem 0.125rem 72px;
+}
+
+.chat-message-row.is-head {
+    margin-top: 1rem;
+}
+
+.chat-message-row:hover {
+    background-color: var(--discord-hover);
+}
+
+.chat-message-row.is-sending {
+    opacity: 0.55;
+}
+
+.chat-message-row.is-failed .chat-message-content {
+    color: var(--discord-text-muted-chat);
+}
+
+.chat-message-row.is-mentioned {
+    background-color: var(--discord-mentioned-row);
+}
+
+.chat-message-row.is-mentioned::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    background-color: var(--discord-yellow);
+}
+
+.chat-message-row.is-mentioned:hover {
+    background-color: var(--discord-mentioned-row-hover);
+}
+
+@keyframes discord-blurple-wash {
+    0%,
+    70% {
+        background-color: var(--discord-highlight-row);
+    }
+    100% {
+        background-color: transparent;
+    }
+}
+
+.chat-message-row.is-highlighted {
+    animation: discord-blurple-wash 2.2s ease-out forwards;
+}
+
+.chat-date-divider + .chat-message-row.is-head,
+.chat-new-divider + .chat-message-row.is-head {
+    margin-top: 0;
+}
+
+.chat-date-divider {
+    display: flex;
+    align-items: center;
+    margin: 1rem calc(1rem - var(--chat-scrollbar-width, 0px)) 0.5rem 1rem;
+}
+
+.chat-date-divider:first-child {
+    min-height: 32px;
+    margin-top: 0;
+}
+
+.chat-date-divider::before,
+.chat-date-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background-color: var(--discord-border-subtle);
+}
+
+.chat-date-divider span {
+    padding: 2px 4px;
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-bg);
+    color: var(--discord-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 13px;
+}
+
+.chat-new-divider {
+    display: flex;
+    align-items: center;
+    margin: 0.5rem calc(1rem - var(--chat-scrollbar-width, 0px)) 0.5rem 1rem;
+}
+
+.chat-new-divider::before {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background-color: var(--discord-danger);
+}
+
+.chat-new-divider span {
+    padding: 0 4px;
+    border-radius: var(--discord-radius-xs);
+    background-color: var(--discord-danger);
+    color: var(--discord-text-strong);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.chat-gutter {
+    position: absolute;
+    top: 0.125rem;
+    left: 0;
+    width: 72px;
+    padding-left: 1rem;
+}
+
+.chat-message-row.is-grouped .chat-gutter {
+    width: 56px;
+    padding-left: 0;
+    text-align: right;
+}
+
+.chat-message-row.has-reply .chat-gutter {
+    top: calc(0.125rem + 22px);
+}
+
+.chat-micro-time {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--discord-text-muted-chat);
+    opacity: 0;
+    user-select: none;
+}
+
+.chat-message-row:hover .chat-micro-time {
+    opacity: 1;
+}
+
+.chat-message-body {
+    min-width: 0;
+}
+
+.chat-message-header {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.chat-message-row .chat-author-name {
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--discord-text-strong);
+    text-decoration: none;
+}
+
+.chat-message-row .chat-author-name:hover {
+    text-decoration: underline;
+}
+
+.chat-message-time {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--discord-text-muted-chat);
+}
+
+.chat-message-content {
+    font-size: 1rem;
+    line-height: 22px;
+    color: var(--discord-text-normal);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.chat-edited-tag {
+    margin-left: 0.25rem;
+    font-size: 10px;
+    color: var(--discord-text-muted-chat);
+}
+
+.chat-send-error {
+    font-size: 14px;
+    color: var(--discord-text-critical);
+}
+
+.message-reply-spine {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.message-reply-spine::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: -36px;
+    width: 32px;
+    height: 10px;
+    border-top: 2px solid var(--discord-spine);
+    border-left: 2px solid var(--discord-spine);
+    border-radius: 6px 0 0 0;
+}
+
+.message-reply-author {
+    flex-shrink: 0;
+    font-weight: 500;
+    color: var(--discord-text-normal);
+}
+
+.message-reply-snippet {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--discord-text-subtle);
+}
+
+.message-reply-spine:hover .message-reply-snippet {
+    color: var(--discord-text-normal);
+}
+
+.chat-mention-pill {
+    display: inline-block;
+    padding: 0 0.25rem;
+    border-radius: var(--discord-radius-xs);
+    background-color: var(--discord-mention-bg);
+    color: var(--discord-mention-fg);
+    font-weight: 500;
+}
+
+.chat-mention-pill:hover {
+    background-color: var(--discord-brand);
+    color: var(--discord-text-strong);
+}
+
+.chat-action-bar {
+    position: absolute;
+    top: -16px;
+    right: 1rem;
+    display: none;
+    align-items: center;
+    gap: 2px;
+    background-color: var(--discord-bg-surface-higher);
+    border: 1px solid var(--discord-border-subtle);
+    border-radius: var(--discord-radius-sm);
+    padding: 2px;
+    z-index: 8;
+}
+
+@media (max-width: 767.98px) {
+    .chat-action-bar {
+        top: auto;
+        bottom: 100%;
+        right: 0.5rem;
+    }
+}
+
+.chat-message-row:hover .chat-action-bar,
+.chat-message-row:focus-within .chat-action-bar,
+.chat-message-row.is-picker-open .chat-action-bar {
+    display: inline-flex;
+}
+
+.chat-emoji-picker {
+    z-index: 1070;
+    height: min(340px, 60vh);
+    border-radius: var(--discord-radius-sm);
+    overflow: hidden;
+    --background: var(--discord-bg-floating);
+    --border-color: var(--discord-border-subtle);
+    --button-hover-background: var(--discord-hover);
+    --button-active-background: var(--discord-selected);
+    --category-font-color: var(--discord-text-muted);
+    --emoji-font-family: 'Twemoji', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
+    --emoji-size: 1.5rem;
+    --indicator-color: var(--discord-brand);
+    --input-border-color: var(--discord-border-normal);
+    --input-font-color: var(--discord-text-normal);
+    --num-columns: 8;
+    --outline-color: var(--discord-brand);
+}
+
+.chat-action-bar .chat-action-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--discord-radius-xs);
+    color: var(--discord-icon-default);
+}
+
+.chat-action-bar .chat-action-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.chat-action-bar .chat-action-btn:hover {
+    background-color: var(--discord-hover);
+    color: var(--discord-text-strong);
+}
+
+.chat-attachment-video {
+    max-width: 360px;
+}
+
+.chat-attachment-file {
+    background-color: var(--discord-bg-surface-high);
+    border: 1px solid var(--discord-border-subtle);
+}
+
+.chat-pending-file-name {
+    max-width: 150px;
+}
+
+.chat-reactions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+}
+
+.chat-reaction-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 7px;
+    border-radius: var(--discord-radius-sm);
+    border: 1px solid transparent;
+    background-color: var(--discord-bg-surface-high);
+    color: var(--discord-text-subtle);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.chat-reaction-emoji {
+    font-size: 19px;
+    line-height: 1;
+}
+
+.chat-reaction-add svg {
+    width: 19px;
+    height: 19px;
+}
+
+.chat-reaction-pill:hover {
+    border-color: var(--discord-border-strong);
+}
+
+.chat-reaction-pill.is-reacted {
+    border-color: var(--discord-brand);
+    background-color: var(--discord-brand-soft);
+    color: var(--discord-text-strong);
+}
+
+.chat-empty-state {
+    min-height: 32px;
+    padding: 0 1rem;
+    line-height: 32px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--discord-text-muted);
+}
+
+.chat-composer-wrap {
+    padding: 0 0.5rem 8px;
+    flex-shrink: 0;
+    position: relative;
+}
+
+.chat-jump-present-bar {
+    position: absolute;
+    bottom: 100%;
+    left: 0.5rem;
+    right: 0.5rem;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 8px 12px;
+    border: 1px solid var(--discord-border-subtle);
+    border-bottom: none;
+    border-radius: var(--discord-radius-sm) var(--discord-radius-sm) 0 0;
+    background-color: var(--discord-bg-surface-higher);
+    color: var(--discord-text-normal);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+}
+
+.chat-jump-present-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    font-weight: 500;
+    color: var(--discord-text-strong);
+}
+
+.chat-unread-badge {
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-danger);
+    color: var(--discord-text-strong);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+}
+
+.chat-reply-bar,
+.chat-attachment-bar {
+    padding: 8px 12px;
+    border-radius: var(--discord-radius-sm) var(--discord-radius-sm) 0 0;
+    background-color: var(--discord-bg-surface-higher);
+}
+
+.chat-reply-bar {
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 14px;
+    color: var(--discord-text-subtle);
+}
+
+.chat-reply-bar strong {
+    font-weight: 600;
+    color: var(--discord-text-strong);
+}
+
+.chat-reply-bar .icon-btn {
+    width: 24px;
+    height: 24px;
+}
+
+.chat-reply-bar .icon-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.chat-composer-wrap:has(.chat-reply-bar:not(.d-none), .chat-attachment-bar:not(.d-none))
+    .chat-composer-box {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.chat-composer-box {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 56px;
+    padding: 0 0.5rem;
+    background-color: var(--discord-bg-composer);
+    border: 1px solid var(--discord-border-muted);
+    border-radius: var(--discord-radius-sm);
+}
+
+.chat-composer-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.625rem 0.25rem;
+    background: transparent;
+    border: none;
+    color: var(--discord-text-normal);
+    outline: none;
+    font-size: 1rem;
+}
+
+.chat-composer-input::placeholder {
+    color: var(--discord-text-muted);
+    opacity: 1;
+}
+
+.chat-upload-btn {
+    color: var(--discord-text-muted);
+}
+
+.chat-upload-btn:hover {
+    background-color: transparent;
+}
+
+.chat-upload-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--discord-text-muted);
+    color: var(--discord-bg-composer);
+}
+
+.chat-upload-btn:hover .chat-upload-icon {
+    background-color: var(--discord-text-normal);
+}
+
+.chat-upload-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+.chat-send-btn:not(:disabled) {
+    color: var(--discord-text-brand);
+}
+
+.chat-emoji-btn:hover {
+    background-color: transparent;
+}
+
+.chat-composer-box .chat-emoji-btn svg {
+    width: 24px;
+    height: 24px;
+}
+
+.chat-typing-strip {
+    position: absolute;
+    bottom: 100%;
+    left: 0.5rem;
+    right: 0.5rem;
+    height: 24px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 24px;
+    color: var(--discord-text-subtle);
+}
+
+.chat-typing-strip:not(:empty) {
+    background-color: var(--discord-bg);
+}
+
+.chat-typing-strip strong {
+    font-weight: 700;
+    color: var(--discord-text-strong);
+}
+
+.chat-mention-dropdown {
+    position: absolute;
+    bottom: calc(100% + 0.35rem);
+    left: 0.5rem;
+    right: 0.5rem;
+    max-height: 210px;
+    overflow-y: auto;
+    background-color: var(--discord-bg-floating);
+    border: 1px solid var(--discord-border-subtle);
+    border-radius: var(--discord-radius-sm);
+    padding: 0.35rem;
+    z-index: 30;
+}
+
+.chat-attachment-image {
+    max-width: 340px;
+    max-height: 260px;
+    border-radius: var(--discord-radius-sm);
+    cursor: pointer;
+    object-fit: cover;
+}
+
+.chat-mention-dropdown .dropdown-item.active {
+    background-color: var(--discord-selected);
+    color: var(--discord-text-strong);
+}
