@@ -1,0 +1,223 @@
+.auth-viewport {
+    min-height: 100vh;
+    background-color: var(--discord-bg-frame);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 16px;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 480px;
+    padding: 32px;
+}
+
+.auth-header {
+    margin-bottom: 24px;
+    text-align: center;
+}
+
+.auth-logo {
+    display: inline-flex;
+    margin-bottom: 16px;
+}
+
+.auth-heading {
+    margin: 0 0 8px;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+    color: var(--discord-text-strong);
+}
+
+.auth-subheading {
+    margin: 0;
+    font-size: 16px;
+    line-height: 20px;
+    color: var(--discord-text-normal);
+}
+
+.auth-error-code {
+    margin: 0 0 8px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--discord-text-muted-chat);
+}
+
+.auth-alert {
+    margin-bottom: 16px;
+    padding: 10px 12px;
+    border: 1px solid var(--discord-border-subtle);
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-bg-surface-high);
+    color: var(--discord-text-normal);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.auth-alert-error {
+    color: var(--discord-text-critical);
+}
+
+.auth-label {
+    margin-bottom: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--discord-text-subtle);
+}
+
+.auth-input {
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--discord-input-border);
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-input-bg);
+    color: var(--discord-text-normal);
+    font-size: 16px;
+}
+
+.auth-input:focus {
+    border-color: var(--discord-border-focus);
+    background-color: var(--discord-input-bg);
+    color: var(--discord-text-normal);
+    box-shadow: none;
+}
+
+.auth-input.is-invalid,
+.auth-input.is-invalid:focus {
+    border-color: var(--discord-text-critical);
+    background-image: none;
+    box-shadow: none;
+}
+
+.auth-password {
+    position: relative;
+}
+
+.auth-password .auth-input {
+    padding-right: 48px;
+}
+
+.auth-password-toggle {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+
+.auth-password-toggle .auth-eye-slash {
+    display: none;
+}
+
+.auth-password-toggle[aria-pressed='true'] .auth-eye-slash {
+    display: block;
+}
+
+.auth-link {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.auth-feedback {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--discord-text-critical);
+}
+
+.auth-submit {
+    width: 100%;
+    height: 40px;
+    padding: 0 16px;
+    font-size: 16px;
+}
+
+.auth-strength-track {
+    height: 4px;
+    border-radius: var(--discord-radius-xs);
+    background-color: var(--discord-input-bg);
+    overflow: hidden;
+}
+
+.auth-strength-fill {
+    height: 100%;
+    width: 0%;
+    transition: width 180ms ease, background-color 180ms ease;
+}
+
+.auth-strength-label {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--discord-text-muted-chat);
+}
+
+.auth-google-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    padding: 0 16px;
+    border: none;
+    background-color: var(--discord-pressed);
+    color: var(--discord-text-normal);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.auth-google-btn:hover {
+    background-color: var(--discord-selected);
+    color: var(--discord-text-normal);
+    text-decoration: none;
+}
+
+.auth-google-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--discord-text-muted-chat);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background-color: var(--discord-border-subtle);
+}
+
+.auth-footer {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--discord-text-muted-chat);
+}
+
+.auth-question {
+    padding: 12px;
+    border: 1px solid var(--discord-border-subtle);
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-bg-surface-high);
+}
+
+@media (max-width: 575.98px) {
+    .auth-viewport {
+        align-items: flex-start;
+        padding: 24px 16px;
+    }
+
+    .auth-card {
+        padding: 0;
+    }
+}
