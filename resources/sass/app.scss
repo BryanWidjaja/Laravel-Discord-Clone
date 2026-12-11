@@ -1,0 +1,177 @@
+@import 'fonts';
+@import 'variables';
+@import 'bootstrap/scss/bootstrap';
+@import 'auth';
+@import 'workspace';
+@import 'chat';
+@import 'modals';
+@import 'settings';
+@import 'skeleton';
+
+body {
+    font-family: 'Twemoji', 'GG_Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--discord-bg);
+    color: var(--discord-text-normal);
+    margin: 0;
+}
+
+a {
+    color: var(--discord-link);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+:focus-visible:not(input, textarea, select) {
+    outline: 2px solid var(--discord-border-focus);
+    outline-offset: 2px;
+}
+
+.btn {
+    border-radius: var(--discord-radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.btn:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--discord-border-focus);
+    outline-offset: 2px;
+}
+
+.btn-primary:hover {
+    background-color: var(--discord-brand-hover);
+    border-color: var(--discord-brand-hover);
+}
+
+.btn-danger:hover {
+    background-color: var(--discord-danger-hover);
+    border-color: var(--discord-danger-hover);
+}
+
+.btn-outline-secondary,
+.btn-outline-light {
+    background-color: var(--discord-pressed);
+    border-color: transparent;
+    color: var(--discord-text-normal);
+}
+
+.btn-outline-secondary:hover,
+.btn-outline-light:hover {
+    background-color: var(--discord-selected);
+    border-color: transparent;
+    color: var(--discord-text-strong);
+}
+
+.tooltip {
+    --bs-tooltip-bg: var(--discord-bg-surface-higher);
+    --bs-tooltip-color: var(--discord-text-normal);
+    --bs-tooltip-opacity: 1;
+}
+
+.btn-discord {
+    background-color: var(--discord-brand);
+    color: var(--discord-text-strong);
+    border: none;
+    font-weight: 500;
+}
+
+.btn-discord:hover,
+.btn-discord:focus {
+    background-color: var(--discord-brand-hover);
+    color: var(--discord-text-strong);
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--discord-radius-sm);
+    background-color: transparent;
+    color: var(--discord-icon-default);
+    cursor: pointer;
+}
+
+.icon-btn:hover {
+    background-color: var(--discord-hover);
+    color: var(--discord-text-strong);
+}
+
+.icon-btn:disabled {
+    background-color: transparent;
+    color: var(--discord-text-muted);
+    cursor: not-allowed;
+}
+
+.icon-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.icon-btn-round {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: var(--discord-bg);
+}
+
+.alert {
+    border: 1px solid var(--discord-border-subtle);
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-bg-surface-high);
+    color: var(--discord-text-normal);
+    font-size: 14px;
+}
+
+.alert-danger {
+    color: var(--discord-text-critical);
+}
+
+.text-secondary {
+    color: var(--discord-text-subtle) !important;
+}
+
+.invalid-feedback,
+.text-danger {
+    color: var(--discord-text-critical) !important;
+}
+
+.surface-base {
+    background-color: var(--discord-bg);
+}
+
+.surface-secondary {
+    background-color: var(--discord-bg-secondary);
+}
+
+.surface-tertiary {
+    background-color: var(--discord-bg-tertiary);
+}
+
+.server-role-dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.text-xs {
+    font-size: 0.75rem;
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.checkbox-list {
+    max-height: 220px;
+    overflow-y: auto;
+}
