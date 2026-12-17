@@ -8,8 +8,7 @@
 }
 
 .skeleton-line,
-.skeleton-circle,
-.skeleton-card {
+.skeleton-circle {
     background: linear-gradient(
         90deg,
         var(--discord-bg-secondary) 25%,
@@ -30,9 +29,4 @@
     height: 40px;
     border-radius: 999px;
     flex-shrink: 0;
-}
-
-.skeleton-card {
-    border-radius: 0.75rem;
-    min-height: 220px;
 }

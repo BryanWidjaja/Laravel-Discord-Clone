@@ -72,7 +72,6 @@ Route::middleware('auth')->group(function () {
         ->name('users.profile');
 
     Route::get('/home', [HomeController::class, 'index'])->name('home');
-    Route::get('/friends/list', [FriendController::class, 'index'])->name('friends.index');
     Route::post('/friends/requests', [FriendController::class, 'store'])->name('friends.store');
     Route::post('/friends/requests/{friendship}/accept', [FriendController::class, 'accept'])
         ->name('friends.accept');
@@ -176,4 +175,8 @@ Route::middleware('auth')->group(function () {
         ->name('settings.password.update');
     Route::delete('/settings/account', [UserSettingsController::class, 'destroyAccount'])
         ->name('settings.account.destroy');
+});
+
+Route::fallback(function () {
+    abort(404);
 });

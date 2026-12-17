@@ -3,7 +3,6 @@
 return [
     'rail' => [
         'servers_aria' => 'Server',
-        'toggle_sidebar' => 'Buka atau tutup bilah sisi',
         'direct_messages' => 'Pesan Langsung',
         'home_alt' => 'Beranda',
         'add_server' => 'Tambah Server',

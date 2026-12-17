@@ -3,7 +3,6 @@
 return [
     'rail' => [
         'servers_aria' => 'Servers',
-        'toggle_sidebar' => 'Toggle sidebar',
         'direct_messages' => 'Direct Messages',
         'home_alt' => 'Home',
         'add_server' => 'Add a Server',

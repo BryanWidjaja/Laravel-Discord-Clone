@@ -56,21 +56,6 @@ return [
         'no_mutual_friends' => 'No mutual friends.',
         'unable_to_load' => 'Unable to load user profile.'
     ],
-    'search' => [
-        'empty_results' => 'We searched far and wide. Unfortunately, no results were found.',
-        'today_at' => 'Today at :time',
-        'yesterday_at' => 'Yesterday at :time',
-        'one_result' => '1 Result',
-        'many_results' => ':count Results',
-        'jump' => 'Jump',
-        'page_aria' => 'Page :page',
-        'previous' => '< Previous',
-        'previous_aria' => 'Go to previous page',
-        'next' => 'Next >',
-        'next_aria' => 'Go to next page',
-        'search_failed' => 'Search failed',
-        'searching' => 'Searching...'
-    ],
     'toast' => [
         'fallback_error' => 'Something went wrong. Check your connection and try again.',
         'action_failed' => 'Action failed'
