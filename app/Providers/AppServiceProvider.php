@@ -40,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('recovery', function (Request $request) {
-            return Limit::perMinute(5)->by((string) $request->ip());
+            return Limit::perMinute(5)->by($request->path() . '|' . $request->ip());
         });
 
         RateLimiter::for('chat-message', function (Request $request) {
