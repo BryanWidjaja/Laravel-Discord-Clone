@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Gate;
 
 class MessageController extends Controller
 {
+    private const MAX_ATTACHMENT_KILOBYTES = 10240;
     private const ALLOWED_MIMES = 'jpg,jpeg,png,gif,webp,mp4,webm,mp3,wav,ogg,pdf,zip,txt,doc,docx';
 
     public function __construct(
@@ -203,7 +204,14 @@ class MessageController extends Controller
             'reply_to_message_id' => ['nullable', 'integer', 'exists:messages,id'],
             'nonce' => ['nullable', 'string', 'max:64'],
             'attachments' => ['nullable', 'array', 'max:10'],
-            'attachments.*' => ['file', 'max:20480', 'mimes:' . self::ALLOWED_MIMES]
+            'attachments.*' => [
+                'file',
+                'max:' . self::MAX_ATTACHMENT_KILOBYTES,
+                'mimes:' . self::ALLOWED_MIMES
+            ]
+        ], [
+            'attachments.*.max' => 'Files must be 10 MB or smaller.',
+            'attachments.*.mimes' => 'This file type is not supported.'
         ]);
 
         $content = $validated['content'] ?? null;

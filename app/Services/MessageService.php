@@ -367,11 +367,11 @@ class MessageService
                     continue;
                 }
 
-                $extension = $uploadedFile->getClientOriginalExtension();
+                $extension = $uploadedFile->extension();
                 $filename = Str::uuid()->toString();
 
                 if ($extension !== '') {
-                    $filename .= '.' . strtolower($extension);
+                    $filename .= '.' . $extension;
                 }
 
                 $storedPath = $uploadedFile->storeAs('attachments', $filename, 'public');
