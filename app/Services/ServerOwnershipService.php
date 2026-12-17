@@ -13,12 +13,12 @@ class ServerOwnershipService
     public function transfer(Server $server, User $currentOwner, User $newOwner): Server
     {
         if (! $server->isOwnedBy($currentOwner)) {
-            abort(403, 'Only the server owner can transfer ownership.');
+            abort(403, __('servers.messages.only_owner_transfer'));
         }
 
         if ((int) $newOwner->id === (int) $currentOwner->id) {
             throw ValidationException::withMessages([
-                'user_id' => 'You already own this server.'
+                'user_id' => __('servers.messages.already_owner')
             ]);
         }
 
@@ -29,7 +29,7 @@ class ServerOwnershipService
 
         if (! $isMember) {
             throw ValidationException::withMessages([
-                'user_id' => 'The target user must be a member of this server.'
+                'user_id' => __('servers.messages.target_not_member')
             ]);
         }
 

@@ -22,7 +22,7 @@
                                     {{ $role->name }}
                                 </span>
                             @empty
-                                <span>No roles</span>
+                                <span>{{ __('servers.members.no_roles') }}</span>
                             @endforelse
                         </div>
                     </div>
@@ -38,7 +38,7 @@
                             data-member-id="{{ $memberRow->user_id }}"
                             data-member-name="{{ $rowUser->effectiveDisplayName() }}"
                         >
-                            Transfer Ownership
+                            {{ __('servers.members.transfer_ownership') }}
                         </button>
                     @endif
 
@@ -51,7 +51,7 @@
                             data-member-action="{{ route('servers.members.destroy', [$activeServer, $memberRow]) }}"
                             data-member-name="{{ $rowUser->effectiveDisplayName() }}"
                         >
-                            Kick
+                            {{ __('servers.members.kick') }}
                         </button>
                     @endif
                 </div>
@@ -59,7 +59,7 @@
 
             @if ($can['ManageRoles'] && $serverRoles->isNotEmpty())
                 <details class="mt-2">
-                    <summary class="small text-secondary">Edit roles</summary>
+                    <summary class="small text-secondary">{{ __('servers.members.edit_roles') }}</summary>
 
                     <form method="POST" action="{{ route('servers.members.roles', [$activeServer, $memberRow]) }}" class="mt-2">
                         @csrf
@@ -85,7 +85,7 @@
                             @endif
                         @endforeach
 
-                        <button type="submit" class="btn btn-sm btn-success mt-2">Save Roles</button>
+                        <button type="submit" class="btn btn-sm btn-success mt-2">{{ __('servers.members.save_roles') }}</button>
                     </form>
                 </details>
             @endif

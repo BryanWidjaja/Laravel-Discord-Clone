@@ -57,8 +57,7 @@ class PresenceController extends Controller
     private function statusResponse(PresenceStatus $status): JsonResponse
     {
         return response()->json([
-            'presence_status' => $status->value,
-            'presence_label' => $status->label()
+            'presence_status' => $status->value
         ]);
     }
 }

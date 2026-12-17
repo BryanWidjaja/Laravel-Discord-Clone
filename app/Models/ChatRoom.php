@@ -66,7 +66,7 @@ class ChatRoom extends Model
                 return $this->name;
             }
 
-            return 'Group Chat';
+            return __('workspace.dm.fallback_group');
         }
 
         $otherUser = $this->participants
@@ -78,7 +78,7 @@ class ChatRoom extends Model
             return $otherUser->effectiveDisplayName();
         }
 
-        return 'Direct Message';
+        return __('workspace.dm.fallback_dm');
     }
 
     public function imageUrlFor(User $viewer): string

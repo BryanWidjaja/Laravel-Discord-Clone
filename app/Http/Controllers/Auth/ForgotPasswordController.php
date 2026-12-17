@@ -53,15 +53,14 @@ class ForgotPasswordController extends Controller
         if ($user === null) {
             return back()
                 ->withInput()
-                ->withErrors(['email' => 'No account was found with that email address.']);
+                ->withErrors(['email' => __('auth.forgot.email_not_found')]);
         }
 
         if ($user->security_question === null || $user->security_answer_hash === null) {
             return back()
                 ->withInput()
                 ->withErrors([
-                    'email' => 'This account has no security question. '
-                        . 'If you signed up with Google, use Sign in with Google.'
+                    'email' => __('auth.forgot.no_security_question')
                 ]);
         }
 
@@ -95,7 +94,7 @@ class ForgotPasswordController extends Controller
 
         if (! Hash::check($normalizedAnswer, $user->security_answer_hash)) {
             return back()->withErrors([
-                'security_answer' => 'The security answer does not match our records.'
+                'security_answer' => __('auth.forgot.answer_mismatch')
             ]);
         }
 
@@ -127,7 +126,7 @@ class ForgotPasswordController extends Controller
 
         if (is_string($user->password) && Hash::check($validated['password'], $user->password)) {
             return back()->withErrors([
-                'password' => 'Your new password must be different from your current password.'
+                'password' => __('auth.forgot.password_must_differ')
             ]);
         }
 
@@ -139,7 +138,7 @@ class ForgotPasswordController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('status', 'Your password has been reset. You can now log in.');
+            ->with('status', __('auth.forgot.reset_success'));
     }
 
     public function restart(Request $request): RedirectResponse

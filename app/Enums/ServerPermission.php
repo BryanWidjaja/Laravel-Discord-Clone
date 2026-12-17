@@ -17,30 +17,30 @@ enum ServerPermission: int
     public function label(): string
     {
         return match ($this) {
-            self::Administrator => 'Administrator',
-            self::ManageServer => 'Manage Server',
-            self::ManageRoles => 'Manage Roles',
-            self::ManageChannels => 'Manage Channels',
-            self::KickMembers => 'Kick Members',
-            self::ManageMessages => 'Manage Messages',
-            self::PinMessages => 'Pin Messages',
-            self::MentionEveryone => 'Mention Everyone',
-            self::CreateInvite => 'Create Invite'
+            self::Administrator => __('servers.permissions.administrator.label'),
+            self::ManageServer => __('servers.permissions.manage_server.label'),
+            self::ManageRoles => __('servers.permissions.manage_roles.label'),
+            self::ManageChannels => __('servers.permissions.manage_channels.label'),
+            self::KickMembers => __('servers.permissions.kick_members.label'),
+            self::ManageMessages => __('servers.permissions.manage_messages.label'),
+            self::PinMessages => __('servers.permissions.pin_messages.label'),
+            self::MentionEveryone => __('servers.permissions.mention_everyone.label'),
+            self::CreateInvite => __('servers.permissions.create_invite.label')
         };
     }
 
     public function description(): string
     {
         return match ($this) {
-            self::Administrator => 'Grants every permission.',
-            self::ManageServer => 'Edit the server profile.',
-            self::ManageRoles => 'Create, edit and assign roles below their own.',
-            self::ManageChannels => 'Create, rename and delete channels.',
-            self::KickMembers => 'Remove members ranked below them.',
-            self::ManageMessages => 'Delete messages sent by others.',
-            self::PinMessages => 'Pin and unpin channel messages.',
-            self::MentionEveryone => 'Notify with @everyone, @here and any role.',
-            self::CreateInvite => 'Create invite links.'
+            self::Administrator => __('servers.permissions.administrator.description'),
+            self::ManageServer => __('servers.permissions.manage_server.description'),
+            self::ManageRoles => __('servers.permissions.manage_roles.description'),
+            self::ManageChannels => __('servers.permissions.manage_channels.description'),
+            self::KickMembers => __('servers.permissions.kick_members.description'),
+            self::ManageMessages => __('servers.permissions.manage_messages.description'),
+            self::PinMessages => __('servers.permissions.pin_messages.description'),
+            self::MentionEveryone => __('servers.permissions.mention_everyone.description'),
+            self::CreateInvite => __('servers.permissions.create_invite.description')
         };
     }
 

@@ -85,10 +85,12 @@ class ServerMemberController extends Controller
         $this->realtimeBroadcaster->send(new ServerChanged($server->id));
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Member roles updated.']);
+            return response()->json(['message' => __('servers.messages.member_roles_updated')]);
         }
 
-        return back()->with('status', 'Member roles updated.')->with('settings_tab', 'members');
+        return back()
+            ->with('status', __('servers.messages.member_roles_updated'))
+            ->with('settings_tab', 'members');
     }
 
     public function destroy(
@@ -103,18 +105,18 @@ class ServerMemberController extends Controller
         }
 
         if ((int) $member->user_id === (int) $server->owner_id) {
-            abort(403, 'Cannot kick the server owner.');
+            abort(403, __('servers.messages.cannot_kick_owner'));
         }
 
         if ((int) $member->user_id === (int) $request->user()->id) {
-            abort(403, 'Use Leave Server to exit this server.');
+            abort(403, __('servers.messages.use_leave_server'));
         }
 
         abort_if(
             ! $server->isOwnedBy($request->user())
                 && $member->highestRolePosition() >= $server->highestRolePositionFor($request->user()),
             403,
-            'You can only kick members ranked below you.'
+            __('servers.messages.cannot_kick_higher')
         );
 
         $member->delete();
@@ -123,10 +125,10 @@ class ServerMemberController extends Controller
         );
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Member removed from server.']);
+            return response()->json(['message' => __('servers.messages.member_removed_json')]);
         }
 
-        return back()->with('status', 'Member kicked from server.');
+        return back()->with('status', __('servers.messages.member_kicked_flash'));
     }
 
     public function transferOwnership(
@@ -145,12 +147,17 @@ class ServerMemberController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Ownership transferred to ' . $targetUser->handle() . '.'
+                'message' => __('servers.messages.ownership_transferred', [
+                    'name' => $targetUser->handle()
+                ])
             ]);
         }
 
         $newOwnerName = $targetUser->effectiveDisplayName();
 
-        return back()->with('status', 'Ownership transferred to ' . $newOwnerName . '.');
+        return back()->with(
+            'status',
+            __('servers.messages.ownership_transferred', ['name' => $newOwnerName])
+        );
     }
 }

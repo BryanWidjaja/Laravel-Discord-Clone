@@ -1,15 +1,15 @@
 @extends('layouts.auth')
 
-@section('title', 'Discord | Server Invite')
-@section('auth_heading', $invite && ! $invite->isExpired() ? 'You have been invited to join' : 'Invalid Invite')
-@section('auth_subheading', $invite && ! $invite->isExpired() ? $invite->server->name : 'This invite link is invalid or has expired.')
+@section('title', __('servers.invite_page.title'))
+@section('auth_heading', $invite && ! $invite->isExpired() ? __('servers.invite_page.invited_heading') : __('servers.invite_page.invalid_heading'))
+@section('auth_subheading', $invite && ! $invite->isExpired() ? $invite->server->name : __('servers.invite_page.invalid_subheading'))
 
 @section('auth_content')
 @if ($invite === null || $invite->isExpired())
     <div class="text-center">
-        <p class="small text-secondary mb-4">Ask a server member for a fresh invite code.</p>
+        <p class="small text-secondary mb-4">{{ __('servers.invite_page.ask_fresh') }}</p>
         <a href="{{ auth()->check() ? route('home') : route('login') }}" class="btn btn-discord w-100">
-            Return to Discord
+            {{ __('servers.invite_page.return_to_discord') }}
         </a>
     </div>
 @else
@@ -32,7 +32,14 @@
                 <div>
                     <div class="fw-bold text-white">{{ $invite->server->name }}</div>
                     <div class="small text-secondary">
-                        {{ $invite->server->category->value }} · {{ $invite->server->members_count }} Members
+                        {{ __('workspace.categories.' . match ($invite->server->category) {
+                            \App\Enums\ServerCategory::Gaming => 'gaming',
+                            \App\Enums\ServerCategory::Music => 'music',
+                            \App\Enums\ServerCategory::Education => 'education',
+                            \App\Enums\ServerCategory::ScienceAndTech => 'science_and_tech',
+                            \App\Enums\ServerCategory::Entertainment => 'entertainment',
+                            \App\Enums\ServerCategory::Community => 'community'
+                        }) }} · {{ __('servers.invite_page.members_count', ['count' => $invite->server->members_count]) }}
                     </div>
                 </div>
             </div>
@@ -42,13 +49,13 @@
 
     @if ($alreadyMember)
         <a href="{{ route('servers.show', $invite->server) }}" class="btn btn-discord w-100 py-2">
-            Already Joined: Open Server
+            {{ __('servers.invite_page.already_joined') }}
         </a>
     @else
         <form method="POST" action="{{ route('invites.accept', $invite->code) }}">
             @csrf
             <button type="submit" class="btn btn-discord w-100 py-2">
-                Accept Invite & Join Server
+                {{ __('servers.invite_page.accept_and_join') }}
             </button>
         </form>
     @endif

@@ -20,4 +20,15 @@ enum SecurityQuestion: string
 
         return $values;
     }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::FirstPet => __('workspace.security_questions.first_pet'),
+            self::BirthCity => __('workspace.security_questions.birth_city'),
+            self::FirstSchool => __('workspace.security_questions.first_school'),
+            self::MotherMaidenName => __('workspace.security_questions.mother_maiden_name'),
+            self::ChildhoodNickname => __('workspace.security_questions.childhood_nickname')
+        };
+    }
 }

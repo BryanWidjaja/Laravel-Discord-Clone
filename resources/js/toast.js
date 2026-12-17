@@ -1,5 +1,6 @@
+import { t } from './i18n';
+
 const TOAST_LIFETIME_MS = 7000;
-const FALLBACK_ERROR_MESSAGE = 'Something went wrong. Check your connection and try again.';
 
 function appendToast(toastElement) {
     const stackElement = document.querySelector('[data-mention-toast-stack]');
@@ -30,7 +31,7 @@ function buildToastText(headerText, bodyText, headerClass) {
 export function errorMessageFrom(error) {
     const responseData = error.response?.data;
 
-    return responseData?.error?.message || responseData?.message || FALLBACK_ERROR_MESSAGE;
+    return responseData?.error?.message || responseData?.message || t('toast.fallback_error');
 }
 
 export function showLinkToast(headerText, bodyText, linkUrl) {
@@ -53,6 +54,6 @@ export function showErrorToast(error) {
     const toastElement = document.createElement('div');
     toastElement.className = 'card bg-dark border-danger text-light px-3 py-2';
     toastElement.setAttribute('role', 'alert');
-    toastElement.append(...buildToastText('Action failed', errorMessageFrom(error), 'text-danger'));
+    toastElement.append(...buildToastText(t('toast.action_failed'), errorMessageFrom(error), 'text-danger'));
     appendToast(toastElement);
 }

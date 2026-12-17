@@ -36,6 +36,7 @@ class User extends Authenticatable
         'security_question',
         'security_answer_hash',
         'presence_status',
+        'locale',
         'last_active_at'
     ];
 

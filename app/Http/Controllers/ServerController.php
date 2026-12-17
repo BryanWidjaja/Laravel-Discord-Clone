@@ -21,8 +21,6 @@ use Illuminate\View\View;
 
 class ServerController extends Controller
 {
-    private const CONFIRM_NAME_MISMATCH_MESSAGE = 'The server name you entered does not match.';
-
     public function __construct(
         private readonly ServerService $serverService,
         private readonly RealtimeBroadcaster $realtimeBroadcaster
@@ -50,7 +48,7 @@ class ServerController extends Controller
 
         return redirect()
             ->route('servers.show', $server)
-            ->with('status', 'Server "' . $server->name . '" created!');
+            ->with('status', __('servers.messages.server_created', ['name' => $server->name]));
     }
 
     public function show(Request $request, Server $server): View|RedirectResponse
@@ -106,7 +104,7 @@ class ServerController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Server profile updated.',
+                'message' => __('servers.messages.server_profile_updated'),
                 'server' => [
                     'id' => $updatedServer->id,
                     'name' => $updatedServer->name,
@@ -116,7 +114,7 @@ class ServerController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Server settings saved.');
+        return back()->with('status', __('servers.messages.server_settings_saved'));
     }
 
     public function destroy(Request $request, Server $server): RedirectResponse|JsonResponse
@@ -129,7 +127,7 @@ class ServerController extends Controller
                 'string',
                 function (string $attribute, mixed $value, Closure $fail) use ($server) {
                     if ($value !== $server->name) {
-                        $fail(self::CONFIRM_NAME_MISMATCH_MESSAGE);
+                        $fail(__('servers.messages.confirm_name_mismatch'));
                     }
                 }
             ]
@@ -141,8 +139,7 @@ class ServerController extends Controller
 
         if ($otherMemberCount > 0 && ! $request->boolean('confirm_force_delete')) {
             return back()->withErrors([
-                'delete_server' => 'Transfer ownership to another member first, '
-                    . 'or confirm permanent deletion.'
+                'delete_server' => __('servers.messages.confirm_delete_required')
             ]);
         }
 
@@ -152,13 +149,13 @@ class ServerController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Server deleted.'
+                'message' => __('servers.messages.server_deleted')
             ]);
         }
 
         return redirect()
             ->route('home')
-            ->with('status', 'Server "' . $serverName . '" has been deleted.');
+            ->with('status', __('servers.messages.server_deleted_flash', ['name' => $serverName]));
     }
 
     public function leave(Request $request, Server $server): RedirectResponse|JsonResponse
@@ -179,10 +176,10 @@ class ServerController extends Controller
             ]);
         }
 
-        $notice = 'You have left the server.';
+        $notice = __('servers.messages.server_left');
 
         if ($outcome === 'deleted') {
-            $notice = 'You were the last member, so the server was deleted.';
+            $notice = __('servers.messages.server_left_and_deleted');
         }
 
         return redirect()

@@ -126,8 +126,7 @@ class FriendService
 
         if (! str_contains($trimmedHandle, '#')) {
             throw ValidationException::withMessages([
-                'handle' => 'Please enter a valid username#discriminator handle '
-                    . '(for example, tester#2002).'
+                'handle' => __('workspace.friends.errors.invalid_handle_example')
             ]);
         }
 
@@ -135,7 +134,7 @@ class FriendService
 
         if (count($parts) !== 2) {
             throw ValidationException::withMessages([
-                'handle' => 'Please enter a valid username#discriminator handle.'
+                'handle' => __('workspace.friends.errors.invalid_handle')
             ]);
         }
 
@@ -149,13 +148,13 @@ class FriendService
 
         if ($targetUser === null) {
             throw ValidationException::withMessages([
-                'handle' => 'No user was found with that exact username#discriminator.'
+                'handle' => __('workspace.friends.errors.user_not_found')
             ]);
         }
 
         if ((int) $targetUser->id === (int) $sender->id) {
             throw ValidationException::withMessages([
-                'handle' => 'You cannot send a friend request to yourself.'
+                'handle' => __('workspace.friends.errors.cannot_add_self')
             ]);
         }
 
@@ -169,13 +168,16 @@ class FriendService
         if ($existing !== null) {
             if ($existing->status === FriendshipStatus::Accepted) {
                 throw ValidationException::withMessages([
-                    'handle' => 'You are already friends with ' . $targetUser->handle() . '.'
+                    'handle' => __('workspace.friends.errors.already_friends', [
+                        'handle' => $targetUser->handle()
+                    ])
                 ]);
             }
 
             throw ValidationException::withMessages([
-                'handle' => 'A pending friend request already exists with '
-                    . $targetUser->handle() . '.'
+                'handle' => __('workspace.friends.errors.already_pending', [
+                    'handle' => $targetUser->handle()
+                ])
             ]);
         }
 
@@ -202,7 +204,7 @@ class FriendService
             || (int) $friendship->user_two_id === (int) $currentUser->id;
 
         if (! $isParticipant || (int) $friendship->requester_id === (int) $currentUser->id) {
-            abort(403, 'You cannot accept this friend request.');
+            abort(403, __('workspace.friends.errors.cannot_accept'));
         }
 
         $friendship->update([
@@ -225,7 +227,7 @@ class FriendService
             || (int) $friendship->user_two_id === (int) $currentUser->id;
 
         if (! $isParticipant) {
-            abort(403, 'You cannot modify this friendship.');
+            abort(403, __('workspace.friends.errors.cannot_modify'));
         }
 
         if ((int) $friendship->user_one_id === (int) $currentUser->id) {

@@ -1,5 +1,5 @@
 @extends('errors.layout')
 
 @section('error_code', '429')
-@section('error_heading', 'Too many requests')
-@section('error_message', "You're doing that too fast. Wait a moment and try again.")
+@section('error_heading', __('errors.429.heading'))
+@section('error_message', __('errors.429.message'))

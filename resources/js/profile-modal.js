@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 function escapeHtml(text) {
     const container = document.createElement('div');
     container.textContent = text;
@@ -37,7 +39,7 @@ function buildMutualFriendMarkup(friend) {
                     <div class="small text-secondary text-xs">${escapeHtml(friend.handle)}</div>
                 </div>
             </div>
-            <span class="badge bg-dark">${escapeHtml(friend.presence_label)}</span>
+            <span class="badge bg-dark">${escapeHtml(t(`presence.${friend.presence_status}`))}</span>
         </div>
     `;
 }
@@ -91,8 +93,8 @@ export function initUserDetailModal() {
             avatarElement.src = profile.avatar_url;
             displayNameElement.textContent = profile.display_name;
             handleElement.textContent = profile.handle;
-            presenceElement.textContent = profile.presence_label;
-            bioElement.textContent = profile.bio || 'No bio set yet.';
+            presenceElement.textContent = t(`presence.${profile.presence_status}`);
+            bioElement.textContent = profile.bio || t('profile.no_bio');
             sinceElement.textContent = profile.member_since;
 
             if (payload.server_role) {
@@ -107,7 +109,7 @@ export function initUserDetailModal() {
 
             if (payload.mutual_servers.length === 0) {
                 serversListElement.innerHTML = `
-                    <div class="small text-secondary">No mutual servers.</div>
+                    <div class="small text-secondary">${escapeHtml(t('profile.no_mutual_servers'))}</div>
                 `;
             } else {
                 const serverMarkups = payload.mutual_servers.map(buildMutualServerMarkup);
@@ -116,7 +118,7 @@ export function initUserDetailModal() {
 
             if (payload.mutual_friends.length === 0) {
                 friendsListElement.innerHTML = `
-                    <div class="small text-secondary">No mutual friends.</div>
+                    <div class="small text-secondary">${escapeHtml(t('profile.no_mutual_friends'))}</div>
                 `;
             } else {
                 const friendMarkups = payload.mutual_friends.map(buildMutualFriendMarkup);
@@ -127,7 +129,7 @@ export function initUserDetailModal() {
             bodyWrap.classList.remove('d-none');
         } catch (error) {
             skeletonWrap.innerHTML = `
-                <div class="alert alert-danger mb-0 small">Unable to load user profile.</div>
+                <div class="alert alert-danger mb-0 small">${escapeHtml(t('profile.unable_to_load'))}</div>
             `;
         }
     };

@@ -298,7 +298,6 @@ class MessageService
             'message_type' => $message->message_type->value,
             'created_at_iso' => $message->created_at?->toIso8601String(),
             'created_at_ts' => $message->created_at?->getTimestamp() ?? 0,
-            'timestamp_label' => $message->created_at?->format('M d, Y H:i') ?? '',
             'micro_time' => $message->created_at?->format('H:i') ?? '',
             'edited_at' => $message->edited_at?->toIso8601String(),
             'is_pinned' => $message->pinned_at !== null,
@@ -313,11 +312,13 @@ class MessageService
     public function formatAuthor(?User $author): array
     {
         if ($author === null) {
+            $deletedUserLabel = User::DELETED_DISPLAY_NAME;
+
             return [
                 'id' => null,
-                'username' => User::DELETED_DISPLAY_NAME,
-                'handle' => User::DELETED_DISPLAY_NAME,
-                'display_name' => User::DELETED_DISPLAY_NAME,
+                'username' => $deletedUserLabel,
+                'handle' => $deletedUserLabel,
+                'display_name' => $deletedUserLabel,
                 'avatar_url' => User::defaultAvatarUrl()
             ];
         }

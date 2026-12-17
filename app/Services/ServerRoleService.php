@@ -83,7 +83,7 @@ class ServerRoleService
 
         if ($requestedRoles->count() !== count(array_unique($roleIds))) {
             throw ValidationException::withMessages([
-                'role_ids' => 'Every role must belong to this server.'
+                'role_ids' => __('servers.messages.roles_must_belong')
             ]);
         }
 
@@ -103,7 +103,7 @@ class ServerRoleService
         abort_if(
             $role->position >= $server->highestRolePositionFor($actor),
             403,
-            'You can only manage roles below your highest role.'
+            __('servers.messages.manage_lower_roles_only')
         );
     }
 
@@ -115,6 +115,10 @@ class ServerRoleService
             return;
         }
 
-        abort_if(($addedBits & ~$actorBits) !== 0, 403, 'You can only grant permissions you have.');
+        abort_if(
+            ($addedBits & ~$actorBits) !== 0,
+            403,
+            __('servers.messages.grant_own_permissions_only')
+        );
     }
 }

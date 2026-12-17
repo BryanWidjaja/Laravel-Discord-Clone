@@ -26,7 +26,7 @@ class ChatRoomPolicy
     public function sendMessage(User $user, ChatRoom $chatRoom): Response
     {
         if (! $this->view($user, $chatRoom)) {
-            return Response::deny('You are not part of this conversation.');
+            return Response::deny(__('workspace.dm.not_participant'));
         }
 
         if ($chatRoom->type === ChatRoomType::Group) {
@@ -42,7 +42,7 @@ class ChatRoomPolicy
             && $this->friendService->areFriends($user->id, (int) $otherParticipantId);
 
         if (! $isFriend) {
-            return Response::deny('You can only send direct messages to friends.');
+            return Response::deny(__('workspace.dm.friends_only_dm'));
         }
 
         return Response::allow();

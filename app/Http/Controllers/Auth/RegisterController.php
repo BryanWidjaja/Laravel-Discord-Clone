@@ -58,7 +58,7 @@ class RegisterController extends Controller
         if (! $isDraftComplete) {
             return redirect()
                 ->route('register')
-                ->withErrors(['username' => 'Please complete Step 1 before continuing.']);
+                ->withErrors(['username' => __('auth.register.step1_required')]);
         }
 
         return view('auth.register-step-2', [
@@ -78,7 +78,7 @@ class RegisterController extends Controller
             return redirect()
                 ->route('register')
                 ->withErrors([
-                    'username' => 'Your registration session expired. Please start again.'
+                    'username' => __('auth.register.session_expired')
                 ]);
         }
 
@@ -96,7 +96,7 @@ class RegisterController extends Controller
 
             return redirect()
                 ->route('register')
-                ->withErrors(['email' => 'That email address is already registered.']);
+                ->withErrors(['email' => __('auth.register.email_taken')]);
         }
 
         $discriminator = $this->discriminatorService->generateUniqueFor($draft['username']);
@@ -120,6 +120,6 @@ class RegisterController extends Controller
 
         return redirect()
             ->route('home')
-            ->with('status', 'Welcome to Discord, ' . $user->handle() . '!');
+            ->with('status', __('auth.register.welcome', ['handle' => $user->handle()]));
     }
 }

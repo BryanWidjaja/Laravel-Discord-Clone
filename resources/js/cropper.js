@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export function initImageCropper() {
     const modalElement = document.getElementById('imageCropperModal');
 
@@ -202,8 +204,8 @@ export function initImageCropper() {
 
                     if (titleElement) {
                         titleElement.textContent = state.shape === 'circle'
-                            ? 'Crop Profile / Icon Image (1:1)'
-                            : 'Crop Banner Image (2:1)';
+                            ? t('cropper.profile_title')
+                            : t('cropper.banner_title');
                     }
 
                     const { Modal } = window.BootstrapUI;

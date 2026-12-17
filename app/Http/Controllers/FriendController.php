@@ -33,8 +33,7 @@ class FriendController extends Controller
                         'handle' => $targetUser->handle(),
                         'display_name' => $targetUser->effectiveDisplayName(),
                         'avatar_url' => $targetUser->avatarUrl(),
-                        'presence_status' => $targetUser->presence_status->value,
-                        'presence_label' => $targetUser->presence_status->label()
+                        'presence_status' => $targetUser->presence_status->value
                     ]
                 ];
             })->values();
@@ -61,12 +60,12 @@ class FriendController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Friend request sent.',
+                'message' => __('workspace.friends.request_sent_json'),
                 'friendship_id' => $friendship->id
             ], 201);
         }
 
-        return back()->with('status', 'Friend request sent!');
+        return back()->with('status', __('workspace.friends.request_sent_flash'));
     }
 
     public function accept(Request $request, Friendship $friendship): JsonResponse|RedirectResponse
@@ -75,11 +74,11 @@ class FriendController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Friend request accepted.'
+                'message' => __('workspace.friends.request_accepted_json')
             ]);
         }
 
-        return back()->with('status', 'Friend request accepted!');
+        return back()->with('status', __('workspace.friends.request_accepted_flash'));
     }
 
     public function destroy(Request $request, Friendship $friendship): JsonResponse|RedirectResponse
@@ -88,10 +87,10 @@ class FriendController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Friendship updated.'
+                'message' => __('workspace.friends.friendship_updated_json')
             ]);
         }
 
-        return back()->with('status', 'Friend list updated.');
+        return back()->with('status', __('workspace.friends.list_updated_flash'));
     }
 }

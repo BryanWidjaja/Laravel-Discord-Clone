@@ -45,7 +45,7 @@ class ChannelController extends Controller
 
         return redirect()
             ->route('servers.channels.show', [$server, $channel])
-            ->with('status', 'Channel #' . $channel->name . ' created.');
+            ->with('status', __('servers.messages.channel_created', ['name' => $channel->name]));
     }
 
     public function update(
@@ -75,7 +75,10 @@ class ChannelController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Channel renamed to #' . $updatedChannel->name . '.');
+        return back()->with(
+            'status',
+            __('servers.messages.channel_renamed', ['name' => $updatedChannel->name])
+        );
     }
 
     public function destroy(
@@ -91,7 +94,7 @@ class ChannelController extends Controller
 
         if ($server->channels()->count() <= 1) {
             return back()->withErrors([
-                'channel' => 'A server must keep at least one text channel.'
+                'channel' => __('servers.messages.channel_minimum_one')
             ]);
         }
 
@@ -101,12 +104,12 @@ class ChannelController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => 'Channel deleted.'
+                'message' => __('servers.messages.channel_deleted')
             ]);
         }
 
         return redirect()
             ->route('servers.show', $server)
-            ->with('status', 'Channel deleted.');
+            ->with('status', __('servers.messages.channel_deleted'));
     }
 }

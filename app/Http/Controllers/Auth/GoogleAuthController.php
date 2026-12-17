@@ -27,7 +27,7 @@ class GoogleAuthController extends Controller
                 ->route('login')
                 ->with(
                     'oauth_notice',
-                    'Google Sign-In is not set up. Please sign in with your email and password.'
+                    __('auth.google.not_configured')
                 );
         }
 
@@ -41,7 +41,7 @@ class GoogleAuthController extends Controller
                 ->route('login')
                 ->with(
                     'oauth_notice',
-                    'Google Sign-In is not set up. Please sign in with your email and password.'
+                    __('auth.google.not_configured')
                 );
         }
 
@@ -52,7 +52,7 @@ class GoogleAuthController extends Controller
 
             return redirect()
                 ->route('login')
-                ->withErrors(['email' => 'Unable to complete Google Sign-In. Please try again.']);
+                ->withErrors(['email' => __('auth.google.failed')]);
         }
 
         $email = strtolower(trim((string) $googleUser->getEmail()));
@@ -60,7 +60,7 @@ class GoogleAuthController extends Controller
         if ($email === '') {
             return redirect()
                 ->route('login')
-                ->withErrors(['email' => 'Google did not provide a valid email address.']);
+                ->withErrors(['email' => __('auth.google.missing_email')]);
         }
 
         $user = User::query()

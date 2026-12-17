@@ -21,4 +21,16 @@ enum ServerCategory: string
 
         return $values;
     }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Gaming => __('workspace.categories.gaming'),
+            self::Music => __('workspace.categories.music'),
+            self::Education => __('workspace.categories.education'),
+            self::ScienceAndTech => __('workspace.categories.science_and_tech'),
+            self::Entertainment => __('workspace.categories.entertainment'),
+            self::Community => __('workspace.categories.community')
+        };
+    }
 }

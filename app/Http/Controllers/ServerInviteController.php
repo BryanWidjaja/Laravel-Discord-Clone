@@ -46,7 +46,10 @@ class ServerInviteController extends Controller
             ], 201);
         }
 
-        return back()->with('status', 'New invite link generated: ' . $invite->code);
+        return back()->with(
+            'status',
+            __('servers.messages.invite_generated', ['code' => $invite->code])
+        );
     }
 
     public function show(Request $request, string $code): View
@@ -83,7 +86,7 @@ class ServerInviteController extends Controller
         if ($invite === null || $invite->isExpired()) {
             return redirect()
                 ->route('home')
-                ->withErrors(['invite' => 'This server invite is invalid or has expired.']);
+                ->withErrors(['invite' => __('servers.messages.invite_invalid')]);
         }
 
         $membership = ServerMember::query()->firstOrCreate([
@@ -97,6 +100,6 @@ class ServerInviteController extends Controller
 
         return redirect()
             ->route('servers.show', $invite->server)
-            ->with('status', 'Joined ' . $invite->server->name . '!');
+            ->with('status', __('servers.messages.joined_server', ['name' => $invite->server->name]));
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SetLocale;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up'
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [SetLocale::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->render(function (ValidationException $exception, Request $request) {
@@ -48,7 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 [
                     'error' => [
                         'code' => 'UNAUTHENTICATED',
-                        'message' => 'Authentication is required.',
+                        'message' => __('errors.api.unauthenticated'),
                         'details' => []
                     ]
                 ],
@@ -64,7 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $message = $exception->getMessage();
 
             if ($message === '') {
-                $message = 'You are not authorized to perform this action.';
+                $message = __('errors.api.forbidden');
             }
 
             return response()->json(
@@ -88,7 +90,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 [
                     'error' => [
                         'code' => 'NOT_FOUND',
-                        'message' => 'The requested resource was not found.',
+                        'message' => __('errors.api.not_found'),
                         'details' => []
                     ]
                 ],
@@ -105,7 +107,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 [
                     'error' => [
                         'code' => 'TOO_MANY_REQUESTS',
-                        'message' => 'Too many requests. Please slow down and try again.',
+                        'message' => __('errors.api.too_many_requests'),
                         'details' => []
                     ]
                 ],
@@ -122,7 +124,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $message = $exception->getMessage();
 
             if ($message === '') {
-                $message = 'Request failed.';
+                $message = __('errors.api.request_failed');
             }
 
             return response()->json(

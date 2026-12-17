@@ -24,6 +24,26 @@
         @endif
 
         @yield('auth_content')
+
+        <form method="POST" action="{{ route('locale.update') }}" class="auth-locale-form" data-locale-auto-submit>
+            @csrf
+            <label for="auth_locale_select" class="auth-locale-label">{{ __('auth.common.language_label') }}</label>
+            <select
+                id="auth_locale_select"
+                name="locale"
+                class="form-select form-select-sm auth-locale-select"
+                aria-label="{{ __('auth.common.language_label') }}"
+            >
+                @foreach (\App\Enums\Locale::cases() as $localeOption)
+                    <option value="{{ $localeOption->value }}" @selected(\App\Enums\Locale::current() === $localeOption)>
+                        {{ $localeOption->nativeName() }}
+                    </option>
+                @endforeach
+            </select>
+            <noscript>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('settings.profile.save_changes') }}</button>
+            </noscript>
+        </form>
     </div>
 </main>
 @endsection

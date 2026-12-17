@@ -210,8 +210,8 @@ class MessageController extends Controller
                 'mimes:' . self::ALLOWED_MIMES
             ]
         ], [
-            'attachments.*.max' => 'Files must be 10 MB or smaller.',
-            'attachments.*.mimes' => 'This file type is not supported.'
+            'attachments.*.max' => __('chat.validation.file_too_large'),
+            'attachments.*.mimes' => __('chat.validation.file_type_unsupported')
         ]);
 
         $content = $validated['content'] ?? null;
@@ -221,7 +221,7 @@ class MessageController extends Controller
             return response()->json([
                 'error' => [
                     'code' => 'EMPTY_MESSAGE',
-                    'message' => 'Message content or at least one attachment is required.',
+                    'message' => __('chat.validation.empty_message'),
                     'details' => []
                 ]
             ], 422);

@@ -2,14 +2,14 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title" data-cropper-title>Crop Image</h2>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h2 class="modal-title" data-cropper-title>{{ __('workspace.modals.cropper.title') }}</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
             </div>
             <div class="modal-body">
                 <div class="cropper-canvas-frame mb-3">
                     <canvas width="440" height="280" data-cropper-canvas></canvas>
                 </div>
-                <label for="cropperZoomRange" class="form-label small text-secondary mb-1">Zoom</label>
+                <label for="cropperZoomRange" class="form-label small text-secondary mb-1">{{ __('workspace.modals.cropper.zoom') }}</label>
                 <input
                     type="range"
                     id="cropperZoomRange"
@@ -22,8 +22,8 @@
                 >
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-discord" data-cropper-apply>Apply Crop</button>
+                <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{ __('workspace.modals.cancel') }}</button>
+                <button type="button" class="btn btn-discord" data-cropper-apply>{{ __('workspace.modals.cropper.apply') }}</button>
             </div>
         </div>
     </div>

@@ -80,8 +80,7 @@ class UserProfileController extends Controller
                     'handle' => $friend->handle(),
                     'display_name' => $friend->effectiveDisplayName(),
                     'avatar_url' => $friend->avatarUrl(),
-                    'presence_status' => $friend->presence_status->value,
-                    'presence_label' => $friend->presence_status->label()
+                    'presence_status' => $friend->presence_status->value
                 ];
             })
             ->values();
@@ -97,8 +96,7 @@ class UserProfileController extends Controller
                 'avatar_url' => $user->avatarUrl(),
                 'banner_url' => $user->bannerUrl(),
                 'presence_status' => $user->presence_status->value,
-                'presence_label' => $user->presence_status->label(),
-                'member_since' => $user->created_at?->format('M d, Y') ?? ''
+                'member_since' => $user->created_at?->translatedFormat('M d, Y') ?? ''
             ],
             'server_role' => $serverRole,
             'mutual_servers' => $mutualServers,

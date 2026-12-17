@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Locale;
 use App\Models\User;
 use App\Services\DiscriminatorService;
 use App\Services\FileCleanupService;
@@ -36,6 +37,19 @@ class UserSettingsController extends Controller
             'servers' => $servers,
             'ownedServersCount' => $ownedServersCount,
             'securityVerified' => $this->canChangePassword($request)
+        ]);
+    }
+
+    public function language(Request $request): View
+    {
+        $user = $request->user();
+        $servers = $user->servers()->orderBy('server_members.id')->get();
+
+        return view('settings.language', [
+            'user' => $user,
+            'servers' => $servers,
+            'locales' => Locale::cases(),
+            'activeLocale' => Locale::current()
         ]);
     }
 
@@ -114,7 +128,7 @@ class UserSettingsController extends Controller
         $user->update($payload);
         $this->fileCleanupService->deleteStoredImages($replacedImagePaths);
 
-        return back()->with('status', 'Profile settings updated!');
+        return back()->with('status', __('settings.profile.updated'));
     }
 
     public function verifySecurity(Request $request): JsonResponse|RedirectResponse
@@ -127,7 +141,7 @@ class UserSettingsController extends Controller
 
         if ($user->security_answer_hash === null) {
             return back()->withErrors([
-                'security_answer' => 'Security question is not configured for this account.'
+                'security_answer' => __('settings.security.not_configured')
             ]);
         }
 
@@ -138,13 +152,15 @@ class UserSettingsController extends Controller
                 return response()->json([
                     'error' => [
                         'code' => 'INVALID_SECURITY_ANSWER',
-                        'message' => 'Security answer does not match.',
+                        'message' => __('settings.security.answer_mismatch_json'),
                         'details' => []
                     ]
                 ], 422);
             }
 
-            return back()->withErrors(['security_answer' => 'The security answer is incorrect.']);
+            return back()->withErrors([
+                'security_answer' => __('settings.security.answer_incorrect')
+            ]);
         }
 
         $request->session()->put(self::SECURITY_VERIFIED_KEY, true);
@@ -153,14 +169,14 @@ class UserSettingsController extends Controller
             return response()->json(['verified' => true]);
         }
 
-        return back()->with('status', 'Security answer verified. You may now set a new password.');
+        return back()->with('status', __('settings.security.answer_verified'));
     }
 
     public function updatePassword(Request $request): RedirectResponse
     {
         if (! $this->canChangePassword($request)) {
             return back()->withErrors([
-                'password' => 'Please verify your security question before changing your password.'
+                'password' => __('settings.security.verify_before_change')
             ]);
         }
 
@@ -172,7 +188,7 @@ class UserSettingsController extends Controller
 
         if (is_string($user->password) && Hash::check($validated['password'], $user->password)) {
             return back()->withErrors([
-                'password' => 'Your new password cannot be the same as your current password.'
+                'password' => __('settings.security.password_same')
             ]);
         }
 
@@ -182,7 +198,7 @@ class UserSettingsController extends Controller
 
         $request->session()->forget(self::SECURITY_VERIFIED_KEY);
 
-        return back()->with('status', 'Your password has been updated!');
+        return back()->with('status', __('settings.security.password_updated'));
     }
 
     public function destroyAccount(Request $request): RedirectResponse
@@ -191,8 +207,7 @@ class UserSettingsController extends Controller
 
         if ($user->ownedServers()->exists()) {
             return back()->withErrors([
-                'delete_account' => 'You still own one or more servers. '
-                    . 'Transfer ownership of all owned servers before deleting your account.'
+                'delete_account' => __('settings.delete_account.owns_servers_error')
             ]);
         }
 
@@ -207,7 +222,7 @@ class UserSettingsController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('status', 'Your account has been permanently deleted.');
+            ->with('status', __('settings.delete_account.deleted'));
     }
 
     private function confirmAccountDeletion(Request $request, User $user): void
@@ -222,7 +237,7 @@ class UserSettingsController extends Controller
 
         $request->validate(
             ['confirm_username' => ['required', Rule::in([$user->username])]],
-            ['confirm_username.in' => 'The username you typed does not match your username.']
+            ['confirm_username.in' => __('settings.delete_account.username_mismatch')]
         );
     }
 

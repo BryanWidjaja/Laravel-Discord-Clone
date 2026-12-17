@@ -27,8 +27,7 @@ class PresenceUpdated implements ShouldBroadcastNow
             'user_id' => $user->id,
             'username' => $user->username,
             'display_name' => $user->effectiveDisplayName(),
-            'presence_status' => $user->presence_status->value,
-            'presence_label' => $user->presence_status->label()
+            'presence_status' => $user->presence_status->value
         ];
     }
 

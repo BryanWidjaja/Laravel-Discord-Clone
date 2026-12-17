@@ -35,7 +35,7 @@ class LoginController extends Controller
         if (! $isPasswordCorrect) {
             return back()
                 ->withInput($request->only('email'))
-                ->withErrors(['email' => 'Invalid email address or password.']);
+                ->withErrors(['email' => __('auth.login.invalid_credentials')]);
         }
 
         Auth::login($user, true);

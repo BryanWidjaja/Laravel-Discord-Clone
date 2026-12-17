@@ -8,6 +8,7 @@ use App\Http\Controllers\ChannelController;
 use App\Http\Controllers\ChatRoomController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\PresenceController;
 use App\Http\Controllers\ReactionController;
@@ -27,6 +28,8 @@ Route::get('/', function () {
 
     return redirect()->route('login');
 })->name('root');
+
+Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -159,6 +162,8 @@ Route::middleware('auth')->group(function () {
         ->name('servers.transfer-ownership');
 
     Route::get('/settings', [UserSettingsController::class, 'index'])->name('settings.index');
+    Route::get('/settings/language', [UserSettingsController::class, 'language'])
+        ->name('settings.language');
     Route::patch('/settings/profile', [UserSettingsController::class, 'updateProfile'])
         ->name('settings.profile.update');
     Route::post(

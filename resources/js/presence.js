@@ -1,15 +1,15 @@
+import { t } from './i18n';
+
 const AWAY_TIMEOUT_MS = 300000;
 const HEARTBEAT_INTERVAL_MS = 60000;
 const OPEN_TABS_STORAGE_KEY = 'discord-open-tabs';
 const ONLINE_STATUS = 'online';
-const ONLINE_LABEL = 'Online';
 const OFFLINE_STATUS = 'offline';
-const OFFLINE_LABEL = 'Offline';
 const OFFLINE_GRACE_MS = 3000;
 
 const pendingOfflineTimers = new Map();
 
-function renderPresence(userId, statusValue, statusLabel) {
+function renderPresence(userId, statusValue) {
     const dotElements = document.querySelectorAll(`[data-presence-dot="${userId}"]`);
 
     dotElements.forEach((dot) => {
@@ -22,6 +22,7 @@ function renderPresence(userId, statusValue, statusLabel) {
     });
 
     const labelElements = document.querySelectorAll(`[data-presence-label="${userId}"]`);
+    const statusLabel = t(`presence.${statusValue}`);
 
     labelElements.forEach((label) => {
         label.textContent = statusLabel;
@@ -34,11 +35,11 @@ export function isShownOffline(userId) {
     return Boolean(dotElement?.classList.contains('presence-dot-offline'));
 }
 
-function updatePresenceDom(userId, statusValue, statusLabel) {
+function updatePresenceDom(userId, statusValue) {
     const dotElement = document.querySelector(`[data-presence-dot="${userId}"]`);
     const wasOffline = isShownOffline(userId);
     const isOffline = statusValue === OFFLINE_STATUS;
-    renderPresence(userId, statusValue, statusLabel);
+    renderPresence(userId, statusValue);
 
     if (dotElement && wasOffline !== isOffline) {
         dispatchWindowEvent('discord:presence-group-changed', { userId, isOffline });
@@ -57,7 +58,7 @@ function scheduleOffline(userId) {
 
     const timerId = window.setTimeout(() => {
         pendingOfflineTimers.delete(userId);
-        updatePresenceDom(userId, OFFLINE_STATUS, OFFLINE_LABEL);
+        updatePresenceDom(userId, OFFLINE_STATUS);
     }, OFFLINE_GRACE_MS);
 
     pendingOfflineTimers.set(userId, timerId);
@@ -72,7 +73,7 @@ function applyPresenceUpdate(eventPayload) {
     }
 
     cancelPendingOffline(userId);
-    updatePresenceDom(userId, eventPayload.presence_status, eventPayload.presence_label);
+    updatePresenceDom(userId, eventPayload.presence_status);
 }
 
 function dispatchWindowEvent(eventName, detail) {
@@ -86,7 +87,7 @@ function joinServerChannel(serverId) {
             cancelPendingOffline(userId);
 
             if (isShownOffline(userId)) {
-                updatePresenceDom(userId, ONLINE_STATUS, ONLINE_LABEL);
+                updatePresenceDom(userId, ONLINE_STATUS);
             }
         })
         .leaving((member) => {
@@ -168,11 +169,7 @@ export function initPresence() {
             const response = await window.axios.post('/presence', { status: nextStatus });
 
             if (response.data && response.data.presence_status) {
-                updatePresenceDom(
-                    authUserId,
-                    response.data.presence_status,
-                    response.data.presence_label
-                );
+                updatePresenceDom(authUserId, response.data.presence_status);
             }
         } catch (error) {
             currentStatus = previousStatus;

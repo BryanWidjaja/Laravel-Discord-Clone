@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 function calculatePasswordStrength(password) {
     const lengthScore = Math.min(password.length * 4, 40);
     let totalScore = lengthScore;
@@ -57,7 +59,7 @@ export function initAuthPage() {
 
             inputElement.type = isHidden ? 'text' : 'password';
             button.setAttribute('aria-pressed', String(isHidden));
-            button.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+            button.setAttribute('aria-label', isHidden ? t('auth.hide_password') : t('auth.show_password'));
         });
     });
 
@@ -71,11 +73,17 @@ export function initAuthPage() {
             strengthFill.style.width = `${score}%`;
             strengthFill.style.backgroundColor = strengthColorFor(score);
             if (strengthLabel) {
-                strengthLabel.textContent = `Password Strength: ${score}%`;
+                strengthLabel.textContent = t('auth.password_strength', { score });
             }
         };
 
         passwordInput.addEventListener('input', updateStrength);
         updateStrength();
     }
+
+    document.querySelectorAll('form[data-locale-auto-submit]').forEach((localeForm) => {
+        localeForm.addEventListener('change', () => {
+            localeForm.submit();
+        });
+    });
 }

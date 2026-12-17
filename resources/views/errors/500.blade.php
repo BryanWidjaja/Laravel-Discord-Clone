@@ -1,5 +1,5 @@
 @extends('errors.layout')
 
 @section('error_code', '500')
-@section('error_heading', 'Server error')
-@section('error_message', 'Something went wrong on our end. Try again in a moment.')
+@section('error_heading', __('errors.500.heading'))
+@section('error_message', __('errors.500.message'))

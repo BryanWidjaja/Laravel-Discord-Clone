@@ -29,7 +29,7 @@ class ServerRoleController extends Controller
 
         $this->roleService->create($server, $validated['name']);
 
-        return $this->respond($request, $server, 'Role created.');
+        return $this->respond($request, $server, __('servers.messages.role_created'));
     }
 
     public function update(
@@ -55,7 +55,7 @@ class ServerRoleController extends Controller
             'permissions' => (int) array_sum($validated['permissions'] ?? [])
         ]);
 
-        return $this->respond($request, $server, 'Role saved.');
+        return $this->respond($request, $server, __('servers.messages.role_saved'));
     }
 
     public function destroy(
@@ -67,7 +67,7 @@ class ServerRoleController extends Controller
 
         $this->roleService->delete($server, $role, $request->user());
 
-        return $this->respond($request, $server, 'Role deleted.');
+        return $this->respond($request, $server, __('servers.messages.role_deleted'));
     }
 
     public function move(
@@ -81,7 +81,7 @@ class ServerRoleController extends Controller
         $step = $validated['direction'] === 'up' ? 1 : -1;
         $this->roleService->move($server, $role, $request->user(), $step);
 
-        return $this->respond($request, $server, 'Role order saved.');
+        return $this->respond($request, $server, __('servers.messages.role_order_saved'));
     }
 
     private function authorizeRole(Server $server, ServerRole $role): void

@@ -50,7 +50,7 @@ class ChatRoomController extends Controller
 
         if (count($validFriendIds) === 0) {
             return back()->withErrors([
-                'friend_ids' => 'Please select at least one accepted friend.'
+                'friend_ids' => __('workspace.dm.select_friend_error')
             ]);
         }
 
@@ -87,7 +87,9 @@ class ChatRoomController extends Controller
             $groupName = trim((string) ($validated['name'] ?? ''));
 
             if ($groupName === '') {
-                $groupName = $currentUser->effectiveDisplayName() . "'s Group";
+                $groupName = __('workspace.dm.default_group_name', [
+                    'name' => $currentUser->effectiveDisplayName()
+                ]);
             }
 
             $imagePath = $this->serverService->storeBase64Image(
@@ -175,7 +177,7 @@ class ChatRoomController extends Controller
         $chatRoom->participants()->syncWithoutDetaching($newMemberIds);
         $this->notifyParticipants($chatRoom, $currentUser->id);
 
-        return back()->with('status', 'Group chat updated.');
+        return back()->with('status', __('workspace.dm.group_updated'));
     }
 
     public function leave(Request $request, ChatRoom $chatRoom): RedirectResponse
@@ -194,7 +196,7 @@ class ChatRoomController extends Controller
 
         return redirect()
             ->route('home')
-            ->with('status', 'You left the group chat.');
+            ->with('status', __('workspace.dm.group_left'));
     }
 
     private function notifyParticipants(ChatRoom $chatRoom, int $actingUserId): void

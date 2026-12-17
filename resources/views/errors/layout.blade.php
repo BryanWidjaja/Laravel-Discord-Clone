@@ -12,7 +12,7 @@
         <h1 class="auth-heading">@yield('error_heading')</h1>
         <p class="auth-subheading mb-4">@yield('error_message')</p>
         <a href="{{ url('/') }}" class="btn btn-discord auth-submit d-inline-flex align-items-center justify-content-center">
-            Go home
+            {{ __('errors.go_home') }}
         </a>
     </div>
 </main>

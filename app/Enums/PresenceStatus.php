@@ -11,9 +11,9 @@ enum PresenceStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Online => 'Online',
-            self::Away => 'Away',
-            self::Offline => 'Offline'
+            self::Online => __('workspace.presence.online'),
+            self::Away => __('workspace.presence.away'),
+            self::Offline => __('workspace.presence.offline')
         };
     }
 

@@ -121,7 +121,7 @@ class ServerService
 
         if ($normalizedName === '') {
             throw ValidationException::withMessages([
-                'name' => 'Channel name must include letters or numbers.'
+                'name' => __('servers.messages.channel_name_alphanumeric')
             ]);
         }
 
@@ -131,7 +131,7 @@ class ServerService
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'name' => 'A channel with that name already exists in this server.'
+                'name' => __('servers.messages.channel_name_duplicate')
             ]);
         }
 
@@ -147,7 +147,7 @@ class ServerService
 
         if ($normalizedName === '') {
             throw ValidationException::withMessages([
-                'name' => 'Channel name must include letters or numbers.'
+                'name' => __('servers.messages.channel_name_alphanumeric')
             ]);
         }
 
@@ -159,7 +159,7 @@ class ServerService
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'name' => 'Another channel already uses that name.'
+                'name' => __('servers.messages.channel_name_taken')
             ]);
         }
 
@@ -199,7 +199,7 @@ class ServerService
             ->first();
 
         if ($membership === null) {
-            abort(403, 'You are not a member of this server.');
+            abort(403, __('servers.messages.not_a_member'));
         }
 
         if (! $server->isOwnedBy($user)) {
@@ -215,7 +215,7 @@ class ServerService
 
         if ($otherMemberCount > 0) {
             throw ValidationException::withMessages([
-                'server' => 'Transfer server ownership to another member before leaving.'
+                'server' => __('servers.messages.transfer_before_leaving')
             ]);
         }
 
@@ -241,8 +241,8 @@ class ServerService
             $sections['role-' . $role->id] = ['label' => $role->name, 'entries' => []];
         }
 
-        $sections['members'] = ['label' => 'Online', 'entries' => []];
-        $sections['offline'] = ['label' => 'Offline', 'entries' => []];
+        $sections['members'] = ['label' => __('workspace.presence.online'), 'entries' => []];
+        $sections['offline'] = ['label' => __('workspace.presence.offline'), 'entries' => []];
 
         foreach ($memberships as $membership) {
             if ($membership->user === null) {
