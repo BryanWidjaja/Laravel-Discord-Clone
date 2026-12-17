@@ -235,6 +235,9 @@ export function initChat() {
         pendingFiles: [],
         pendingDeleteId: null,
         activeEchoChannelName: null,
+        isFollowingLatest: true,
+        lastScrollTop: 0,
+        lastSend: null,
         typingUsers: new Map(),
         lastWhisperAt: 0,
         mentionCandidates: []
@@ -280,6 +283,7 @@ export function initChat() {
     const scrollToBottom = () => {
         const overflowPx = feedElement.scrollHeight - feedElement.clientHeight;
         feedElement.scrollTop = overflowPx > FEED_BOTTOM_PADDING_PX ? overflowPx : 0;
+        state.isFollowingLatest = true;
         state.unreadCount = 0;
         jumpPresentBtn.classList.add('d-none');
         unreadBadge.classList.add('d-none');
@@ -304,6 +308,23 @@ export function initChat() {
 
         refreshNewDivider();
     };
+
+    const trackScrollDirection = () => {
+        if (isNearBottom()) {
+            state.isFollowingLatest = true;
+        } else if (feedElement.scrollTop < state.lastScrollTop) {
+            state.isFollowingLatest = false;
+        }
+
+        state.lastScrollTop = feedElement.scrollTop;
+    };
+
+    const contentObserver = new ResizeObserver(() => {
+        if (state.isFollowingLatest && ! state.hasMoreAfter) {
+            scrollToBottom();
+        }
+    });
+    contentObserver.observe(listElement);
 
     const updateSendButton = () => {
         const isEmpty = inputElement.value.trim() === '' && state.pendingFiles.length === 0;
@@ -989,22 +1010,43 @@ export function initChat() {
         rebuildRow(rowFor(message), state.messages.indexOf(message));
     };
 
-    const replaceMessageAt = (messageIndex, nextMessage) => {
-        const existingRow = rowFor(state.messages[messageIndex]);
-        state.messages[messageIndex] = nextMessage;
-        rebuildRow(existingRow, messageIndex);
+    const belongsAfter = (existingMessage, message) => {
+        if (message.id === null) {
+            return false;
+        }
+
+        if (existingMessage.id === null) {
+            return ! existingMessage.sendError;
+        }
+
+        return existingMessage.id > message.id;
     };
 
-    const appendMessage = (message) => {
-        state.messages.push(message);
+    const insertMessage = (message) => {
+        let insertIndex = state.messages.length;
+
+        while (insertIndex > 0 && belongsAfter(state.messages[insertIndex - 1], message)) {
+            insertIndex -= 1;
+        }
+
+        state.messages.splice(insertIndex, 0, message);
 
         if (state.messages.length === 1) {
             renderAllMessages();
             return;
         }
 
-        const previous = state.messages[state.messages.length - 2];
-        listElement.appendChild(buildMessageElement(message, previous));
+        const previous = insertIndex > 0 ? state.messages[insertIndex - 1] : null;
+        const nextMessage = state.messages[insertIndex + 1];
+        const row = buildMessageElement(message, previous);
+
+        if (nextMessage) {
+            rowFor(nextMessage).before(row);
+            refreshMessage(nextMessage);
+        } else {
+            listElement.appendChild(row);
+        }
+
         syncDividers();
     };
 
@@ -1047,10 +1089,10 @@ export function initChat() {
 
         const isKnownMessage = state.messages.some((item) => item.id === savedMessage.id);
 
-        if (isKnownMessage) {
-            removeMessage(state.messages[optimisticIndex]);
-        } else {
-            replaceMessageAt(optimisticIndex, savedMessage);
+        removeMessage(state.messages[optimisticIndex]);
+
+        if (! isKnownMessage) {
+            insertMessage(savedMessage);
         }
 
         return true;
@@ -1110,6 +1152,7 @@ export function initChat() {
                 renderAllMessages();
 
                 if (highlightId !== null) {
+                    state.isFollowingLatest = false;
                     highlightMessage(highlightId);
                     updateJumpButton();
                 } else {
@@ -1153,6 +1196,57 @@ export function initChat() {
         }
     };
 
+    const loadCompleteMessage = async (messageId) => {
+        const response = await window.axios.get(messagesEndpoint(), {
+            params: { around: messageId, limit: 1 }
+        });
+
+        return response.data.messages.find((item) => item.id === messageId);
+    };
+
+    const receiveMessage = ({ message: incoming, nonce: incomingNonce }) => {
+        clearTypingForUser(incoming.author.id);
+
+        const wasFollowing = state.isFollowingLatest;
+        const hasNonce = Boolean(incomingNonce);
+        const isOwnPending = hasNonce && settleSentMessage(incomingNonce, incoming);
+
+        if (! isOwnPending && state.hasMoreAfter) {
+            state.unreadCount += 1;
+            updateJumpButton();
+            return;
+        }
+
+        const isKnownMessage = state.messages.some((item) => item.id === incoming.id);
+
+        if (! isOwnPending && ! isKnownMessage) {
+            insertMessage(incoming);
+            markOpenConversationRead();
+        }
+
+        if (wasFollowing && ! state.hasMoreAfter) {
+            trimOldestMessages();
+            scrollToBottom();
+        } else if (incoming.author.id !== authUserId) {
+            state.unreadCount += 1;
+            updateJumpButton();
+        }
+    };
+
+    const completePayload = async (payload, messageId, channelName) => {
+        if (! payload.is_partial) {
+            return payload;
+        }
+
+        const completeMessage = await loadCompleteMessage(messageId);
+
+        if (! completeMessage || state.activeEchoChannelName !== channelName) {
+            return null;
+        }
+
+        return { ...payload, ...completeMessage };
+    };
+
     const bindEchoChannel = () => {
         if (! window.Echo) {
             return;
@@ -1175,46 +1269,20 @@ export function initChat() {
         state.activeEchoChannelName = channelName;
 
         window.Echo.private(channelName)
-            .listen('.message.sent', (eventPayload) => {
-                const incoming = eventPayload.message;
-                const incomingNonce = eventPayload.nonce;
+            .listen('.message.sent', async ({ message, nonce }) => {
+                const incoming = await completePayload(message, message.id, channelName);
 
-                if (! incoming) {
-                    return;
-                }
-
-                clearTypingForUser(incoming.author.id);
-
-                const wasAtBottom = isNearBottom();
-                const hasNonce = Boolean(incomingNonce);
-                const replaced = hasNonce && settleSentMessage(incomingNonce, incoming);
-
-                if (! replaced && state.hasMoreAfter) {
-                    state.unreadCount += 1;
-                    updateJumpButton();
-                    return;
-                }
-
-                const isKnownMessage = state.messages.some((item) => item.id === incoming.id);
-
-                if (! replaced && ! isKnownMessage) {
-                    appendMessage(incoming);
-                    markOpenConversationRead();
-                }
-
-                if (wasAtBottom && ! state.hasMoreAfter) {
-                    trimOldestMessages();
-                    scrollToBottom();
-                } else if (incoming.author.id !== authUserId) {
-                    state.unreadCount += 1;
-                    updateJumpButton();
+                if (incoming) {
+                    receiveMessage({ message: incoming, nonce });
                 }
             })
-            .listen('.message.updated', (eventPayload) => {
-                const target = state.messages.find((item) => item.id === eventPayload.message_id);
+            .listen('.message.updated', async (eventPayload) => {
+                const messageId = eventPayload.message_id;
+                const completeUpdate = await completePayload(eventPayload, messageId, channelName);
+                const target = state.messages.find((item) => item.id === messageId);
 
-                if (target) {
-                    target.content = eventPayload.content;
+                if (target && completeUpdate) {
+                    target.content = completeUpdate.content;
                     target.edited_at = eventPayload.edited_at;
                     target.is_pinned = eventPayload.is_pinned;
                     target.mentioned_user_ids = eventPayload.mentioned_user_ids;
@@ -1351,6 +1419,7 @@ export function initChat() {
     let scrollbarHideTimer = null;
 
     feedElement.addEventListener('scroll', () => {
+        trackScrollDirection();
         updateJumpButton();
         feedElement.classList.add('is-scrolling');
         window.clearTimeout(scrollbarHideTimer);
@@ -1461,6 +1530,14 @@ export function initChat() {
         options[nextIndex].scrollIntoView({ block: 'nearest' });
     });
 
+    const sendInOrder = async (previousSend, endpoint, formData) => {
+        await previousSend;
+
+        return window.axios.post(endpoint, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+    };
+
     formElement.addEventListener('submit', async (submitEvent) => {
         submitEvent.preventDefault();
         const textValue = inputElement.value.trim();
@@ -1508,7 +1585,7 @@ export function initChat() {
             }
         };
 
-        appendMessage(optimisticMessage);
+        insertMessage(optimisticMessage);
         scrollToBottom();
 
         inputElement.value = '';
@@ -1520,10 +1597,9 @@ export function initChat() {
         mentionDropdown.classList.add('d-none');
 
         try {
-            const response = await window.axios.post(messagesEndpoint(), formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
-
+            const request = sendInOrder(state.lastSend, messagesEndpoint(), formData);
+            state.lastSend = Promise.allSettled([request]);
+            const response = await request;
             const savedMessage = response.data.message;
 
             if (savedMessage) {

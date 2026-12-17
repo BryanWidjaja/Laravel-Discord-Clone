@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Events\Concerns\LimitsBroadcastSize;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -12,6 +13,7 @@ class MessageUpdated implements ShouldBroadcastNow
 {
     use Dispatchable;
     use InteractsWithSockets;
+    use LimitsBroadcastSize;
     use SerializesModels;
 
     public function __construct(
@@ -34,6 +36,6 @@ class MessageUpdated implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return $this->payload;
+        return $this->withinBroadcastLimit($this->payload);
     }
 }
