@@ -1,7 +1,10 @@
+import { isShownOffline } from './presence';
 import { showErrorToast, showLinkToast, showSuccessToast } from './toast';
 import { channelUnreadKey, markUnread, renderUnreadMarkers, roomUnreadKey } from './unread';
 
 const FRIENDS_PAGE_URL = '/home';
+const PRESENCE_REFRESH_DELAY_MS = 500;
+const STALE_PRESENCE_RECHECK_MS = 185000;
 const MEMBER_LIST_HIDDEN_CLASS = 'is-member-list-hidden';
 const MEMBER_LIST_STORAGE_KEY = 'discord-member-list-hidden';
 const SEARCH_RESULT_TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
@@ -11,20 +14,22 @@ const SEARCH_RESULT_TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
     minute: '2-digit',
     hourCycle: 'h23'
 });
+const MEMBER_PANEL_SELECTOR = '.workspace-right-panel';
 const FRIENDS_PAGE_SECTIONS = [
     '#onlineFriendsList',
     '#allFriendsList',
     '#pendingFriendsList',
-    '.workspace-right-panel'
+    MEMBER_PANEL_SELECTOR
 ];
 const SERVER_PAGE_SECTIONS = [
     '.context-sidebar-header',
     '[data-channel-list]',
-    '.workspace-right-panel'
+    MEMBER_PANEL_SELECTOR
 ];
 const CHAT_ROOM_PAGE_SECTIONS = [
+    '.workspace-topbar > :first-child',
     '.context-sidebar-body',
-    '.workspace-right-panel'
+    MEMBER_PANEL_SELECTOR
 ];
 
 let isLeavingPage = false;
@@ -484,9 +489,24 @@ function isViewingServer(serverId) {
     return Boolean(chatShell) && chatShell.getAttribute('data-server-id') === String(serverId);
 }
 
+function permissionSignature(pageDocument) {
+    const { canDeleteOthers, canPin, canMentionEveryone } =
+        pageDocument.querySelector('[data-chat-shell]').dataset;
+    const menuItems = [...pageDocument.querySelectorAll('.server-menu-item')];
+    const menuLabels = menuItems.map((menuItem) => menuItem.textContent.trim());
+
+    return [canDeleteOthers, canPin, canMentionEveryone, ...menuLabels].join('|');
+}
+
 async function refreshServerPage(serverId) {
+    const previousSignature = permissionSignature(document);
+
     try {
-        await refreshSections(window.location.href, SERVER_PAGE_SECTIONS);
+        const freshDocument = await refreshSections(window.location.href, SERVER_PAGE_SECTIONS);
+
+        if (freshDocument && permissionSignature(freshDocument) !== previousSignature) {
+            window.location.reload();
+        }
     } catch (error) {
         const statusCode = error.response?.status;
 
@@ -660,6 +680,45 @@ function initFriendUpdateListener() {
     });
 }
 
+function initPresenceGroupListener() {
+    const departedUserIds = new Set();
+    let refreshTimer = null;
+
+    const refreshGroups = async () => {
+        const userIds = [...departedUserIds];
+        departedUserIds.clear();
+
+        if (document.querySelector('#friendsTabList')) {
+            await refreshFriendsPage();
+        } else {
+            await refreshSections(window.location.href, [MEMBER_PANEL_SELECTOR]);
+        }
+
+        const hasStalePresence = userIds.some((userId) => ! isShownOffline(userId));
+
+        if (hasStalePresence) {
+            window.setTimeout(refreshGroups, STALE_PRESENCE_RECHECK_MS);
+        }
+    };
+
+    window.addEventListener('discord:presence-group-changed', ({ detail }) => {
+        const isServerPage = Number(activeChatShell()?.getAttribute('data-server-id')) > 0;
+
+        if (! isServerPage && ! document.querySelector('#friendsTabList')) {
+            return;
+        }
+
+        if (detail.isOffline) {
+            departedUserIds.add(detail.userId);
+        } else {
+            departedUserIds.delete(detail.userId);
+        }
+
+        window.clearTimeout(refreshTimer);
+        refreshTimer = window.setTimeout(refreshGroups, PRESENCE_REFRESH_DELAY_MS);
+    });
+}
+
 function initLeaveTracking() {
     window.addEventListener('beforeunload', () => {
         isLeavingPage = true;
@@ -695,5 +754,6 @@ export function initWorkspace() {
     initUnreadTracking();
     initMentionToastListener();
     initFriendUpdateListener();
+    initPresenceGroupListener();
     initFlashToast();
 }

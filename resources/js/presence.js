@@ -1,13 +1,15 @@
 const AWAY_TIMEOUT_MS = 300000;
 const HEARTBEAT_INTERVAL_MS = 60000;
 const OPEN_TABS_STORAGE_KEY = 'discord-open-tabs';
+const ONLINE_STATUS = 'online';
+const ONLINE_LABEL = 'Online';
 const OFFLINE_STATUS = 'offline';
 const OFFLINE_LABEL = 'Offline';
 const OFFLINE_GRACE_MS = 3000;
 
 const pendingOfflineTimers = new Map();
 
-function updatePresenceDom(userId, statusValue, statusLabel) {
+function renderPresence(userId, statusValue, statusLabel) {
     const dotElements = document.querySelectorAll(`[data-presence-dot="${userId}"]`);
 
     dotElements.forEach((dot) => {
@@ -24,6 +26,23 @@ function updatePresenceDom(userId, statusValue, statusLabel) {
     labelElements.forEach((label) => {
         label.textContent = statusLabel;
     });
+}
+
+export function isShownOffline(userId) {
+    const dotElement = document.querySelector(`[data-presence-dot="${userId}"]`);
+
+    return Boolean(dotElement?.classList.contains('presence-dot-offline'));
+}
+
+function updatePresenceDom(userId, statusValue, statusLabel) {
+    const dotElement = document.querySelector(`[data-presence-dot="${userId}"]`);
+    const wasOffline = isShownOffline(userId);
+    const isOffline = statusValue === OFFLINE_STATUS;
+    renderPresence(userId, statusValue, statusLabel);
+
+    if (dotElement && wasOffline !== isOffline) {
+        dispatchWindowEvent('discord:presence-group-changed', { userId, isOffline });
+    }
 }
 
 function cancelPendingOffline(userId) {
@@ -63,7 +82,12 @@ function dispatchWindowEvent(eventName, detail) {
 function joinServerChannel(serverId) {
     window.Echo.join(`server.${serverId}`)
         .joining((member) => {
-            cancelPendingOffline(String(member.id));
+            const userId = String(member.id);
+            cancelPendingOffline(userId);
+
+            if (isShownOffline(userId)) {
+                updatePresenceDom(userId, ONLINE_STATUS, ONLINE_LABEL);
+            }
         })
         .leaving((member) => {
             scheduleOffline(String(member.id));
