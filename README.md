@@ -14,7 +14,7 @@ Live site: https://webprogchat.alwaysdata.net
 - Image, video, audio and file attachments
 - Live updates for messages, typing, presence, unread markers and member changes
 - English and Indonesian
-- A phone layout with a bottom navigation bar
+- A phone layout with one screen at a time, a bottom user bar and a hold-to-open message menu
 
 ## Stack
 
