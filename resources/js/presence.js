@@ -5,6 +5,9 @@ const HEARTBEAT_INTERVAL_MS = 60000;
 const OPEN_TABS_STORAGE_KEY = 'discord-open-tabs';
 const ONLINE_STATUS = 'online';
 const OFFLINE_STATUS = 'offline';
+const AWAY_STATUS = 'away';
+const STALE_TAB_HEARTBEATS = 2;
+const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
 const OFFLINE_GRACE_MS = 3000;
 
 const pendingOfflineTimers = new Map();
@@ -69,6 +72,7 @@ function applyPresenceUpdate(eventPayload) {
 
     if (eventPayload.presence_status === OFFLINE_STATUS) {
         scheduleOffline(userId);
+
         return;
     }
 
@@ -103,7 +107,7 @@ function joinServerChannel(serverId) {
 }
 
 function saveOpenTabs(openTabs) {
-    const aliveAfter = Date.now() - HEARTBEAT_INTERVAL_MS * 2;
+    const aliveAfter = Date.now() - HEARTBEAT_INTERVAL_MS * STALE_TAB_HEARTBEATS;
     const tabEntries = Object.entries(openTabs);
     const aliveEntries = tabEntries.filter(([, lastSeenAt]) => lastSeenAt > aliveAfter);
 
@@ -142,6 +146,47 @@ function sendOfflineBeacon() {
     formData.append('_token', csrfMeta.getAttribute('content'));
     formData.append('status', OFFLINE_STATUS);
     navigator.sendBeacon('/presence', formData);
+}
+
+function joinRealtimeChannels(authUserId) {
+    const railItems = document.querySelectorAll('[data-server-rail-id]');
+
+    railItems.forEach((railItem) => {
+        joinServerChannel(railItem.getAttribute('data-server-rail-id'));
+    });
+
+    window.Echo.private(`user.${authUserId}`)
+        .listen('.presence.updated', applyPresenceUpdate)
+        .listen('.message.sent', (messagePayload) => {
+            const messageDetail = { message: messagePayload.message, serverId: null };
+            dispatchWindowEvent('discord:message', messageDetail);
+        })
+        .listen('.chat-rooms.changed', (roomPayload) => {
+            dispatchWindowEvent('discord:chat-rooms-changed', roomPayload);
+        })
+        .listen('.mention.received', (mentionPayload) => {
+            dispatchWindowEvent('discord:mention', mentionPayload);
+        })
+        .listen('.friend.updated', (friendPayload) => {
+            dispatchWindowEvent('discord:friend-updated', friendPayload);
+        });
+}
+
+function bindTabLifecycle(tabId, postStatus) {
+    window.addEventListener('pagehide', () => {
+        const otherOpenTabCount = markTabClosed(tabId);
+
+        if (otherOpenTabCount === 0) {
+            sendOfflineBeacon();
+        }
+    });
+
+    window.addEventListener('pageshow', (pageEvent) => {
+        if (pageEvent.persisted) {
+            markTabOpen(tabId);
+            postStatus(ONLINE_STATUS);
+        }
+    });
 }
 
 export function initPresence() {
@@ -196,63 +241,29 @@ export function initPresence() {
             window.clearTimeout(inactivityTimer);
         }
 
-        if (currentStatus === 'away') {
-            pushPresence('online');
+        if (currentStatus === AWAY_STATUS) {
+            pushPresence(ONLINE_STATUS);
         }
 
         inactivityTimer = window.setTimeout(() => {
-            if (currentStatus === 'online') {
-                pushPresence('away');
+            if (currentStatus === ONLINE_STATUS) {
+                pushPresence(AWAY_STATUS);
             }
         }, AWAY_TIMEOUT_MS);
     };
 
-    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach((eventName) => {
+    ACTIVITY_EVENTS.forEach((eventName) => {
         window.addEventListener(eventName, resetInactivityTimer, { passive: true });
     });
 
-    window.addEventListener('pagehide', () => {
-        const otherOpenTabCount = markTabClosed(tabId);
-
-        if (otherOpenTabCount === 0) {
-            sendOfflineBeacon();
-        }
-    });
-
-    window.addEventListener('pageshow', (pageEvent) => {
-        if (pageEvent.persisted) {
-            markTabOpen(tabId);
-            postStatus('online');
-        }
-    });
-
+    bindTabLifecycle(tabId, postStatus);
     markTabOpen(tabId);
-    pushPresence('online');
+    pushPresence(ONLINE_STATUS);
     resetInactivityTimer();
     window.setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
 
     if (window.Echo) {
-        const railItems = document.querySelectorAll('[data-server-rail-id]');
-
-        railItems.forEach((railItem) => {
-            joinServerChannel(railItem.getAttribute('data-server-rail-id'));
-        });
-
-        window.Echo.private(`user.${authUserId}`)
-            .listen('.presence.updated', applyPresenceUpdate)
-            .listen('.message.sent', (messagePayload) => {
-                const messageDetail = { message: messagePayload.message, serverId: null };
-                dispatchWindowEvent('discord:message', messageDetail);
-            })
-            .listen('.chat-rooms.changed', (roomPayload) => {
-                dispatchWindowEvent('discord:chat-rooms-changed', roomPayload);
-            })
-            .listen('.mention.received', (mentionPayload) => {
-                dispatchWindowEvent('discord:mention', mentionPayload);
-            })
-            .listen('.friend.updated', (friendPayload) => {
-                dispatchWindowEvent('discord:friend-updated', friendPayload);
-            });
+        joinRealtimeChannels(authUserId);
     }
 
     window.DiscordPresence = {

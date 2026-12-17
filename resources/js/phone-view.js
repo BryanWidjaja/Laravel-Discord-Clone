@@ -1,9 +1,10 @@
 import { Offcanvas } from 'bootstrap';
 
-export const PHONE_MEDIA_QUERY = '(max-width: 767.98px), (max-width: 991.98px) and (max-height: 500px)';
+const PHONE_MEDIA_QUERY = '(max-width: 767.98px), (max-width: 991.98px) and (max-height: 500px)';
 
 const SWIPE_MIN_DISTANCE_PX = 60;
 const SWIPE_EDGE_GUARD_PX = 24;
+const SWIPE_MAX_SLOPE_DIVISOR = 2;
 const LAST_SERVER_STORAGE_KEY = 'phone-last-server-url';
 const PARENT_SCREENS = { details: 'main', main: 'list' };
 const PINS_OPEN_EVENT = 'phone:pins-open';
@@ -202,7 +203,7 @@ function handleTouchEnd(touchEvent) {
     const touch = touchEvent.changedTouches[0];
     const distanceX = touch.clientX - swipeStart.x;
     const distanceY = Math.abs(touch.clientY - swipeStart.y);
-    const isSwipeRight = distanceX >= SWIPE_MIN_DISTANCE_PX && distanceY < distanceX / 2;
+    const isSwipeRight = distanceX >= SWIPE_MIN_DISTANCE_PX && distanceY < distanceX / SWIPE_MAX_SLOPE_DIVISOR;
     const targetUrl = swipeTargetUrl();
 
     swipeStart = null;

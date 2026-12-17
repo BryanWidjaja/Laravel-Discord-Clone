@@ -1,5 +1,7 @@
 import { t } from './i18n';
 
+const DEFAULT_BANNER_GRADIENT = 'linear-gradient(135deg, #5865f2, #b473f5)';
+
 function escapeHtml(text) {
     const container = document.createElement('div');
     container.textContent = text;
@@ -44,6 +46,83 @@ function buildMutualFriendMarkup(friend) {
     `;
 }
 
+function queryModalElements(modalElement) {
+    return {
+        skeletonWrap: modalElement.querySelector('[data-user-modal-skeleton]'),
+        bodyWrap: modalElement.querySelector('[data-user-modal-body]'),
+        bannerElement: modalElement.querySelector('[data-user-banner]'),
+        avatarElement: modalElement.querySelector('[data-user-avatar]'),
+        displayNameElement: modalElement.querySelector('[data-user-display-name]'),
+        handleElement: modalElement.querySelector('[data-user-handle]'),
+        presenceElement: modalElement.querySelector('[data-user-presence]'),
+        roleWrap: modalElement.querySelector('[data-user-role-wrap]'),
+        roleElement: modalElement.querySelector('[data-user-role]'),
+        bioElement: modalElement.querySelector('[data-user-bio]'),
+        sinceElement: modalElement.querySelector('[data-user-since]'),
+        serversCountElement: modalElement.querySelector('[data-mutual-servers-count]'),
+        friendsCountElement: modalElement.querySelector('[data-mutual-friends-count]'),
+        serversListElement: modalElement.querySelector('[data-mutual-servers-list]'),
+        friendsListElement: modalElement.querySelector('[data-mutual-friends-list]')
+    };
+}
+
+function renderProfileHeader(elements, profile, serverRole) {
+    if (profile.banner_url) {
+        elements.bannerElement.style.backgroundImage = `url(${profile.banner_url})`;
+    } else {
+        elements.bannerElement.style.backgroundImage = DEFAULT_BANNER_GRADIENT;
+    }
+
+    elements.avatarElement.src = profile.avatar_url;
+    elements.displayNameElement.textContent = profile.display_name;
+    elements.handleElement.textContent = profile.handle;
+    elements.presenceElement.textContent = t(`presence.${profile.presence_status}`);
+    elements.bioElement.textContent = profile.bio || t('profile.no_bio');
+    elements.sinceElement.textContent = profile.member_since;
+
+    if (serverRole) {
+        elements.roleElement.textContent = serverRole;
+        elements.roleWrap.classList.remove('d-none');
+    } else {
+        elements.roleWrap.classList.add('d-none');
+    }
+}
+
+function renderMutualList(listElement, items, buildMarkup, emptyText) {
+    if (items.length === 0) {
+        listElement.innerHTML = `
+            <div class="small text-secondary">${escapeHtml(emptyText)}</div>
+        `;
+
+        return;
+    }
+
+    listElement.innerHTML = items.map(buildMarkup).join('');
+}
+
+function renderProfile(elements, payload) {
+    renderProfileHeader(elements, payload.user, payload.server_role);
+
+    elements.serversCountElement.textContent = String(payload.mutual_servers.length);
+    elements.friendsCountElement.textContent = String(payload.mutual_friends.length);
+
+    renderMutualList(
+        elements.serversListElement,
+        payload.mutual_servers,
+        buildMutualServerMarkup,
+        t('profile.no_mutual_servers')
+    );
+    renderMutualList(
+        elements.friendsListElement,
+        payload.mutual_friends,
+        buildMutualFriendMarkup,
+        t('profile.no_mutual_friends')
+    );
+
+    elements.skeletonWrap.classList.add('d-none');
+    elements.bodyWrap.classList.remove('d-none');
+}
+
 export function initUserDetailModal() {
     const modalElement = document.getElementById('userDetailModal');
 
@@ -51,26 +130,12 @@ export function initUserDetailModal() {
         return;
     }
 
-    const skeletonWrap = modalElement.querySelector('[data-user-modal-skeleton]');
-    const bodyWrap = modalElement.querySelector('[data-user-modal-body]');
-    const bannerElement = modalElement.querySelector('[data-user-banner]');
-    const avatarElement = modalElement.querySelector('[data-user-avatar]');
-    const displayNameElement = modalElement.querySelector('[data-user-display-name]');
-    const handleElement = modalElement.querySelector('[data-user-handle]');
-    const presenceElement = modalElement.querySelector('[data-user-presence]');
-    const roleWrap = modalElement.querySelector('[data-user-role-wrap]');
-    const roleElement = modalElement.querySelector('[data-user-role]');
-    const bioElement = modalElement.querySelector('[data-user-bio]');
-    const sinceElement = modalElement.querySelector('[data-user-since]');
-    const serversCountElement = modalElement.querySelector('[data-mutual-servers-count]');
-    const friendsCountElement = modalElement.querySelector('[data-mutual-friends-count]');
-    const serversListElement = modalElement.querySelector('[data-mutual-servers-list]');
-    const friendsListElement = modalElement.querySelector('[data-mutual-friends-list]');
+    const elements = queryModalElements(modalElement);
 
     const openUserProfile = async (userId, serverId = null) => {
         const modalInstance = window.BootstrapUI.Modal.getOrCreateInstance(modalElement);
-        skeletonWrap.classList.remove('d-none');
-        bodyWrap.classList.add('d-none');
+        elements.skeletonWrap.classList.remove('d-none');
+        elements.bodyWrap.classList.add('d-none');
         modalInstance.show();
 
         try {
@@ -81,54 +146,9 @@ export function initUserDetailModal() {
             }
 
             const response = await window.axios.get(`/users/${userId}/profile`, { params });
-            const payload = response.data;
-            const profile = payload.user;
-
-            if (profile.banner_url) {
-                bannerElement.style.backgroundImage = `url(${profile.banner_url})`;
-            } else {
-                bannerElement.style.backgroundImage = 'linear-gradient(135deg, #5865f2, #b473f5)';
-            }
-
-            avatarElement.src = profile.avatar_url;
-            displayNameElement.textContent = profile.display_name;
-            handleElement.textContent = profile.handle;
-            presenceElement.textContent = t(`presence.${profile.presence_status}`);
-            bioElement.textContent = profile.bio || t('profile.no_bio');
-            sinceElement.textContent = profile.member_since;
-
-            if (payload.server_role) {
-                roleElement.textContent = payload.server_role;
-                roleWrap.classList.remove('d-none');
-            } else {
-                roleWrap.classList.add('d-none');
-            }
-
-            serversCountElement.textContent = String(payload.mutual_servers.length);
-            friendsCountElement.textContent = String(payload.mutual_friends.length);
-
-            if (payload.mutual_servers.length === 0) {
-                serversListElement.innerHTML = `
-                    <div class="small text-secondary">${escapeHtml(t('profile.no_mutual_servers'))}</div>
-                `;
-            } else {
-                const serverMarkups = payload.mutual_servers.map(buildMutualServerMarkup);
-                serversListElement.innerHTML = serverMarkups.join('');
-            }
-
-            if (payload.mutual_friends.length === 0) {
-                friendsListElement.innerHTML = `
-                    <div class="small text-secondary">${escapeHtml(t('profile.no_mutual_friends'))}</div>
-                `;
-            } else {
-                const friendMarkups = payload.mutual_friends.map(buildMutualFriendMarkup);
-                friendsListElement.innerHTML = friendMarkups.join('');
-            }
-
-            skeletonWrap.classList.add('d-none');
-            bodyWrap.classList.remove('d-none');
+            renderProfile(elements, response.data);
         } catch (error) {
-            skeletonWrap.innerHTML = `
+            elements.skeletonWrap.innerHTML = `
                 <div class="alert alert-danger mb-0 small">${escapeHtml(t('profile.unable_to_load'))}</div>
             `;
         }

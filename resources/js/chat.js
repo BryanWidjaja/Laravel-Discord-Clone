@@ -27,6 +27,11 @@ const MENTION_KEY_STEPS = { ArrowDown: 1, ArrowUp: -1 };
 const EVERYONE_TAGS = ['@everyone', '@here'];
 
 const MS_PER_SECOND = 1000;
+const MESSAGE_PAGE_SIZE = 50;
+const MAX_PENDING_FILES = 10;
+const REPLY_BAR_SNIPPET_LENGTH = 70;
+const OPTIMISTIC_REPLY_SNIPPET_LENGTH = 80;
+const NONCE_RANDOM_RANGE = 100000;
 const AVATAR_SIZE_PX = 40;
 const COPIED_RESET_MS = 1200;
 const SCROLLBAR_HIDE_DELAY_MS = 1000;
@@ -276,12 +281,52 @@ function watchLongPress(container, scrollElement, onLongPress) {
     scrollElement.addEventListener('scroll', cancelPress);
 }
 
+function buildVideoAttachment(attachment) {
+    const video = document.createElement('video');
+    video.src = attachment.url;
+    video.controls = true;
+    video.className = 'rounded chat-attachment-video';
+
+    return video;
+}
+
+function buildAudioAttachment(attachment) {
+    const audio = document.createElement('audio');
+    audio.src = attachment.url;
+    audio.controls = true;
+
+    return audio;
+}
+
+function buildFileAttachment(attachment) {
+    const card = document.createElement('a');
+    card.href = attachment.url;
+    card.target = '_blank';
+    card.rel = 'noopener noreferrer';
+    card.download = attachment.original_name;
+    card.className = 'd-inline-flex align-items-center gap-2 p-2 rounded '
+        + 'text-decoration-none text-light chat-attachment-file';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'small fw-semibold';
+    nameSpan.textContent = attachment.original_name;
+
+    const sizeSpan = document.createElement('span');
+    sizeSpan.className = 'small text-secondary';
+    sizeSpan.textContent = attachment.formatted_size;
+
+    card.appendChild(nameSpan);
+    card.appendChild(sizeSpan);
+
+    return card;
+}
+
 function generateNonce() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
         return window.crypto.randomUUID();
     }
 
-    return `nonce-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+    return `nonce-${Date.now()}-${Math.floor(Math.random() * NONCE_RANDOM_RANGE)}`;
 }
 
 export function initChat() {
@@ -295,28 +340,31 @@ export function initChat() {
     const listElement = shell.querySelector('[data-chat-messages-list]');
     const skeletonElement = shell.querySelector('[data-chat-skeleton]');
     const loadOlderWrap = shell.querySelector('[data-load-older-wrap]');
-    const loadOlderBtn = shell.querySelector('[data-load-older-btn]');
-    const jumpPresentBtn = shell.querySelector('[data-jump-present-btn]');
+    const loadOlderButton = shell.querySelector('[data-load-older-btn]');
+    const jumpPresentButton = shell.querySelector('[data-jump-present-btn]');
     const unreadBadge = shell.querySelector('[data-unread-badge]');
     const typingIndicator = shell.querySelector('[data-typing-indicator]');
     const replyBar = shell.querySelector('[data-reply-bar]');
-    const replyAuthorEl = shell.querySelector('[data-reply-author]');
-    const replySnippetEl = shell.querySelector('[data-reply-snippet]');
-    const replyCancelBtn = shell.querySelector('[data-reply-cancel]');
+    const replyAuthorElement = shell.querySelector('[data-reply-author]');
+    const replySnippetElement = shell.querySelector('[data-reply-snippet]');
+    const replyCancelButton = shell.querySelector('[data-reply-cancel]');
     const attachmentBar = shell.querySelector('[data-attachment-preview-bar]');
     const mentionDropdown = shell.querySelector('[data-mention-dropdown]');
     const formElement = shell.querySelector('[data-chat-form]');
     const inputElement = shell.querySelector('[data-chat-input]');
     const fileInput = shell.querySelector('[data-chat-file-input]');
-    const uploadBtn = shell.querySelector('[data-chat-upload-btn]');
-    const sendBtn = shell.querySelector('.chat-send-btn');
-    const emojiBtn = shell.querySelector('[data-chat-emoji-btn]');
+    const uploadButton = shell.querySelector('[data-chat-upload-btn]');
+    const sendButton = shell.querySelector('.chat-send-btn');
+    const emojiButton = shell.querySelector('[data-chat-emoji-btn]');
 
-    const deleteModalEl = document.getElementById('deleteMessageModal');
-    const deletePreviewEl = deleteModalEl?.querySelector('[data-delete-message-preview]') || null;
-    const confirmDeleteBtn = deleteModalEl?.querySelector('[data-confirm-delete-message]') || null;
-    const lightboxModalEl = document.getElementById('imageLightboxModal');
-    const lightboxImageEl = lightboxModalEl?.querySelector('[data-lightbox-image]') || null;
+    const deleteModalElement = document.getElementById('deleteMessageModal');
+    const deletePreviewElement = deleteModalElement
+        ?.querySelector('[data-delete-message-preview]') || null;
+    const confirmDeleteButton = deleteModalElement
+        ?.querySelector('[data-confirm-delete-message]') || null;
+    const lightboxModalElement = document.getElementById('imageLightboxModal');
+    const lightboxImageElement = lightboxModalElement
+        ?.querySelector('[data-lightbox-image]') || null;
 
     const authUserMeta = document.querySelector('meta[name="auth-user-id"]');
     const authUsernameMeta = document.querySelector('meta[name="auth-username"]');
@@ -397,7 +445,7 @@ export function initChat() {
         feedElement.scrollTop = overflowPx > FEED_BOTTOM_PADDING_PX ? overflowPx : 0;
         state.isFollowingLatest = true;
         state.unreadCount = 0;
-        jumpPresentBtn.classList.add('d-none');
+        jumpPresentButton.classList.add('d-none');
         unreadBadge.classList.add('d-none');
         refreshNewDivider();
     };
@@ -405,13 +453,13 @@ export function initChat() {
     const updateJumpButton = () => {
         if (isNearBottom() && ! state.hasMoreAfter) {
             state.unreadCount = 0;
-            jumpPresentBtn.classList.add('d-none');
+            jumpPresentButton.classList.add('d-none');
             unreadBadge.classList.add('d-none');
             refreshNewDivider();
             return;
         }
 
-        jumpPresentBtn.classList.remove('d-none');
+        jumpPresentButton.classList.remove('d-none');
 
         if (state.unreadCount > 0) {
             unreadBadge.textContent = String(state.unreadCount);
@@ -440,7 +488,7 @@ export function initChat() {
 
     const updateSendButton = () => {
         const isEmpty = inputElement.value.trim() === '' && state.pendingFiles.length === 0;
-        sendBtn.disabled = isEmpty;
+        sendButton.disabled = isEmpty;
     };
 
     const renderTypingIndicator = () => {
@@ -515,62 +563,50 @@ export function initChat() {
         onSelect: jumpToMessage
     });
 
+    const buildImageAttachment = (attachment) => {
+        const image = document.createElement('img');
+        image.src = attachment.url;
+        image.alt = attachment.original_name;
+        image.className = 'chat-attachment-image';
+        image.addEventListener('click', () => {
+            if (lightboxModalElement && lightboxImageElement) {
+                lightboxImageElement.src = attachment.url;
+                window.BootstrapUI.Modal.getOrCreateInstance(lightboxModalElement).show();
+            }
+        });
+
+        return image;
+    };
+
+    const buildAttachmentNode = (attachment) => {
+        if (attachment.attachment_kind === 'image') {
+            return buildImageAttachment(attachment);
+        }
+
+        if (attachment.attachment_kind === 'video') {
+            return buildVideoAttachment(attachment);
+        }
+
+        if (attachment.attachment_kind === 'audio') {
+            return buildAudioAttachment(attachment);
+        }
+
+        return buildFileAttachment(attachment);
+    };
+
     const renderAttachments = (attachments) => {
         if (! attachments || attachments.length === 0) {
             return null;
         }
 
-        const wrap = document.createElement('div');
-        wrap.className = 'd-flex flex-wrap gap-2 mt-2';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'd-flex flex-wrap gap-2 mt-2';
 
         attachments.forEach((attachment) => {
-            if (attachment.attachment_kind === 'image') {
-                const img = document.createElement('img');
-                img.src = attachment.url;
-                img.alt = attachment.original_name;
-                img.className = 'chat-attachment-image';
-                img.addEventListener('click', () => {
-                    if (lightboxModalEl && lightboxImageEl) {
-                        lightboxImageEl.src = attachment.url;
-                        window.BootstrapUI.Modal.getOrCreateInstance(lightboxModalEl).show();
-                    }
-                });
-                wrap.appendChild(img);
-            } else if (attachment.attachment_kind === 'video') {
-                const video = document.createElement('video');
-                video.src = attachment.url;
-                video.controls = true;
-                video.className = 'rounded chat-attachment-video';
-                wrap.appendChild(video);
-            } else if (attachment.attachment_kind === 'audio') {
-                const audio = document.createElement('audio');
-                audio.src = attachment.url;
-                audio.controls = true;
-                wrap.appendChild(audio);
-            } else {
-                const card = document.createElement('a');
-                card.href = attachment.url;
-                card.target = '_blank';
-                card.rel = 'noopener noreferrer';
-                card.download = attachment.original_name;
-                card.className = 'd-inline-flex align-items-center gap-2 p-2 rounded '
-                    + 'text-decoration-none text-light chat-attachment-file';
-
-                const nameSpan = document.createElement('span');
-                nameSpan.className = 'small fw-semibold';
-                nameSpan.textContent = attachment.original_name;
-
-                const sizeSpan = document.createElement('span');
-                sizeSpan.className = 'small text-secondary';
-                sizeSpan.textContent = attachment.formatted_size;
-
-                card.appendChild(nameSpan);
-                card.appendChild(sizeSpan);
-                wrap.appendChild(card);
-            }
+            wrapper.appendChild(buildAttachmentNode(attachment));
         });
 
-        return wrap;
+        return wrapper;
     };
 
     const toggleReaction = async (message, emoji) => {
@@ -724,26 +760,26 @@ export function initChat() {
             return gutter;
         }
 
-        const avatarBtn = document.createElement('button');
-        avatarBtn.type = 'button';
-        avatarBtn.className = 'btn btn-link p-0 border-0';
+        const avatarButton = document.createElement('button');
+        avatarButton.type = 'button';
+        avatarButton.className = 'btn btn-link p-0 border-0';
 
         if (message.author.id !== null) {
-            avatarBtn.setAttribute('data-user-profile-trigger', String(message.author.id));
+            avatarButton.setAttribute('data-user-profile-trigger', String(message.author.id));
         }
 
         if (state.serverId > 0) {
-            avatarBtn.setAttribute('data-server-context-id', String(state.serverId));
+            avatarButton.setAttribute('data-server-context-id', String(state.serverId));
         }
 
-        const avatarImg = document.createElement('img');
-        avatarImg.src = message.author.avatar_url;
-        avatarImg.alt = message.author.display_name;
-        avatarImg.width = AVATAR_SIZE_PX;
-        avatarImg.height = AVATAR_SIZE_PX;
-        avatarImg.className = 'rounded-circle object-fit-cover';
-        avatarBtn.appendChild(avatarImg);
-        gutter.appendChild(avatarBtn);
+        const avatarImage = document.createElement('img');
+        avatarImage.src = message.author.avatar_url;
+        avatarImage.alt = message.author.display_name;
+        avatarImage.width = AVATAR_SIZE_PX;
+        avatarImage.height = AVATAR_SIZE_PX;
+        avatarImage.className = 'rounded-circle object-fit-cover';
+        avatarButton.appendChild(avatarImage);
+        gutter.appendChild(avatarButton);
 
         return gutter;
     };
@@ -773,78 +809,79 @@ export function initChat() {
         const header = document.createElement('div');
         header.className = 'chat-message-header';
 
-        const authorBtn = document.createElement('button');
-        authorBtn.type = 'button';
-        authorBtn.className = 'btn btn-link p-0 chat-author-name';
-        authorBtn.textContent = message.author.display_name;
+        const authorButton = document.createElement('button');
+        authorButton.type = 'button';
+        authorButton.className = 'btn btn-link p-0 chat-author-name';
+        authorButton.textContent = message.author.display_name;
 
         if (message.author.id !== null) {
-            authorBtn.setAttribute('data-user-profile-trigger', String(message.author.id));
+            authorButton.setAttribute('data-user-profile-trigger', String(message.author.id));
         }
 
         if (state.serverId > 0) {
-            authorBtn.setAttribute('data-server-context-id', String(state.serverId));
+            authorButton.setAttribute('data-server-context-id', String(state.serverId));
         }
 
         const timeSpan = document.createElement('span');
         timeSpan.className = 'chat-message-time';
         timeSpan.textContent = timestampLabelFor(message);
 
-        header.append(authorBtn, timeSpan);
+        header.append(authorButton, timeSpan);
 
         return header;
     };
 
     const buildReactAction = (message) => {
-        const reactBtn = createActionButton(t('chat.react'), ACTION_ICONS.react);
-        reactBtn.setAttribute('data-react-trigger', '');
+        const reactButton = createActionButton(t('chat.react'), ACTION_ICONS.react);
+        reactButton.setAttribute('data-react-trigger', '');
 
-        reactBtn.addEventListener('click', () => {
-            toggleEmojiPicker(reactBtn, (emoji) => {
+        reactButton.addEventListener('click', () => {
+            toggleEmojiPicker(reactButton, (emoji) => {
                 toggleReaction(message, emoji);
             });
         });
 
-        return reactBtn;
+        return reactButton;
     };
 
     const startReply = (message) => {
         state.replyTo = message;
-        replyAuthorEl.textContent = message.author.display_name;
-        replySnippetEl.textContent = (message.content || '').slice(0, 70);
+        replyAuthorElement.textContent = message.author.display_name;
+        replySnippetElement.textContent = (message.content || '')
+            .slice(0, REPLY_BAR_SNIPPET_LENGTH);
         replyBar.classList.remove('d-none');
         replyBar.classList.add('d-flex');
         inputElement.focus();
     };
 
     const buildReplyAction = (message) => {
-        const replyBtn = createActionButton(t('chat.reply'), ACTION_ICONS.reply);
+        const replyButton = createActionButton(t('chat.reply'), ACTION_ICONS.reply);
 
-        replyBtn.addEventListener('click', () => {
+        replyButton.addEventListener('click', () => {
             startReply(message);
         });
 
-        return replyBtn;
+        return replyButton;
     };
 
     const copyMessageText = (message) => navigator.clipboard.writeText(message.content || '');
 
     const buildCopyAction = (message) => {
-        const copyBtn = createActionButton(t('chat.copy'), ACTION_ICONS.copy);
+        const copyButton = createActionButton(t('chat.copy'), ACTION_ICONS.copy);
 
-        copyBtn.addEventListener('click', async () => {
+        copyButton.addEventListener('click', async () => {
             try {
                 await copyMessageText(message);
-                setActionLabel(copyBtn, t('chat.copied'), ACTION_ICONS.copied);
+                setActionLabel(copyButton, t('chat.copied'), ACTION_ICONS.copied);
                 window.setTimeout(() => {
-                    setActionLabel(copyBtn, t('chat.copy'), ACTION_ICONS.copy);
+                    setActionLabel(copyButton, t('chat.copy'), ACTION_ICONS.copy);
                 }, COPIED_RESET_MS);
             } catch (error) {
                 showErrorToast(error);
             }
         });
 
-        return copyBtn;
+        return copyButton;
     };
 
     const speakMessage = (message) => {
@@ -861,46 +898,46 @@ export function initChat() {
     };
 
     const buildSpeakAction = (message) => {
-        const speakBtn = createActionButton(t('chat.tts'), ACTION_ICONS.speak);
+        const speakButton = createActionButton(t('chat.tts'), ACTION_ICONS.speak);
 
-        speakBtn.addEventListener('click', () => {
+        speakButton.addEventListener('click', () => {
             speakMessage(message);
         });
 
-        return speakBtn;
+        return speakButton;
     };
 
     const buildEditAction = (message, contentContainer) => {
-        const editBtn = createActionButton(t('chat.edit'), ACTION_ICONS.edit);
+        const editButton = createActionButton(t('chat.edit'), ACTION_ICONS.edit);
 
-        editBtn.addEventListener('click', () => {
+        editButton.addEventListener('click', () => {
             startInlineEdit(message, contentContainer);
         });
 
-        return editBtn;
+        return editButton;
     };
 
     const requestDelete = (message) => {
         state.pendingDeleteId = message.id;
 
-        if (deletePreviewEl) {
-            deletePreviewEl.textContent = message.content || t('chat.attachment_message');
+        if (deletePreviewElement) {
+            deletePreviewElement.textContent = message.content || t('chat.attachment_message');
         }
 
-        if (deleteModalEl) {
-            window.BootstrapUI.Modal.getOrCreateInstance(deleteModalEl).show();
+        if (deleteModalElement) {
+            window.BootstrapUI.Modal.getOrCreateInstance(deleteModalElement).show();
         }
     };
 
     const buildDeleteAction = (message) => {
-        const deleteBtn = createActionButton(t('chat.delete'), ACTION_ICONS.delete);
-        deleteBtn.classList.add('text-danger');
+        const deleteButton = createActionButton(t('chat.delete'), ACTION_ICONS.delete);
+        deleteButton.classList.add('text-danger');
 
-        deleteBtn.addEventListener('click', () => {
+        deleteButton.addEventListener('click', () => {
             requestDelete(message);
         });
 
-        return deleteBtn;
+        return deleteButton;
     };
 
     const togglePin = async (message) => {
@@ -938,14 +975,14 @@ export function initChat() {
     };
 
     const buildMoreAction = (message) => {
-        const moreBtn = createActionButton(t('chat.more'), ACTION_ICONS.more);
-        moreBtn.classList.add('chat-action-more');
+        const moreButton = createActionButton(t('chat.more'), ACTION_ICONS.more);
+        moreButton.classList.add('chat-action-more');
 
-        moreBtn.addEventListener('click', () => {
+        moreButton.addEventListener('click', () => {
             openMessageSheet(message);
         });
 
-        return moreBtn;
+        return moreButton;
     };
 
     const buildActionBar = (message, contentContainer) => {
@@ -976,7 +1013,9 @@ export function initChat() {
     const buildContent = (message) => {
         const contentContainer = document.createElement('div');
         contentContainer.className = 'chat-message-content';
-        contentContainer.appendChild(createSafeContentFragment(message.content || '', contentMentionPattern));
+        contentContainer.appendChild(
+            createSafeContentFragment(message.content || '', contentMentionPattern)
+        );
 
         if (message.edited_at) {
             const editedTag = document.createElement('span');
@@ -986,6 +1025,51 @@ export function initChat() {
         }
 
         return contentContainer;
+    };
+
+    const buildSendErrorButton = (message) => {
+        const dismissButton = document.createElement('button');
+        dismissButton.type = 'button';
+        dismissButton.className = 'btn btn-link p-0 text-decoration-none chat-send-error';
+        dismissButton.textContent = t('chat.failed_to_send', { error: message.sendError });
+        dismissButton.addEventListener('click', () => {
+            removeMessage(message);
+        });
+
+        return dismissButton;
+    };
+
+    const buildBody = (message, isGrouped, contentContainer) => {
+        const body = document.createElement('div');
+        body.className = 'chat-message-body';
+
+        if (message.reply_to) {
+            body.appendChild(buildReplySpine(message));
+        }
+
+        if (! isGrouped) {
+            body.appendChild(buildHeader(message));
+        }
+
+        body.appendChild(contentContainer);
+
+        if (message.sendError) {
+            body.appendChild(buildSendErrorButton(message));
+        }
+
+        const attachmentsNode = renderAttachments(message.attachments);
+
+        if (attachmentsNode) {
+            body.appendChild(attachmentsNode);
+        }
+
+        const reactionsNode = renderReactionsRow(message);
+
+        if (reactionsNode.childElementCount > 0) {
+            body.appendChild(reactionsNode);
+        }
+
+        return body;
     };
 
     const buildMessageElement = (message, previousMessage) => {
@@ -1014,49 +1098,14 @@ export function initChat() {
             row.setAttribute('data-nonce', message.nonce);
         }
 
-        const body = document.createElement('div');
-        body.className = 'chat-message-body';
-
-        if (message.reply_to) {
-            body.appendChild(buildReplySpine(message));
-        }
-
-        if (! isGrouped) {
-            body.appendChild(buildHeader(message));
-        }
-
         const contentContainer = buildContent(message);
-        body.appendChild(contentContainer);
-
-        if (message.sendError) {
-            const dismissButton = document.createElement('button');
-            dismissButton.type = 'button';
-            dismissButton.className = 'btn btn-link p-0 text-decoration-none chat-send-error';
-            dismissButton.textContent = t('chat.failed_to_send', { error: message.sendError });
-            dismissButton.addEventListener('click', () => {
-                removeMessage(message);
-            });
-            body.appendChild(dismissButton);
-        }
-
-        const attachmentsNode = renderAttachments(message.attachments);
-
-        if (attachmentsNode) {
-            body.appendChild(attachmentsNode);
-        }
-
-        const reactionsNode = renderReactionsRow(message);
-
-        if (reactionsNode.childElementCount > 0) {
-            body.appendChild(reactionsNode);
-        }
 
         if (! message.isOptimistic) {
             row.appendChild(buildActionBar(message, contentContainer));
         }
 
         row.appendChild(buildGutter(message, isGrouped));
-        row.appendChild(body);
+        row.appendChild(buildBody(message, isGrouped, contentContainer));
 
         return row;
     };
@@ -1153,17 +1202,16 @@ export function initChat() {
         return listElement.querySelector(`[data-nonce="${message.nonce}"]`);
     };
 
-    const rebuildRow = (existingRow, messageIndex) => {
+    const refreshMessage = (message) => {
+        const existingRow = rowFor(message);
+
         if (! existingRow) {
             return;
         }
 
+        const messageIndex = state.messages.indexOf(message);
         const previous = messageIndex > 0 ? state.messages[messageIndex - 1] : null;
-        existingRow.replaceWith(buildMessageElement(state.messages[messageIndex], previous));
-    };
-
-    const refreshMessage = (message) => {
-        rebuildRow(rowFor(message), state.messages.indexOf(message));
+        existingRow.replaceWith(buildMessageElement(message, previous));
     };
 
     const belongsAfter = (existingMessage, message) => {
@@ -1270,6 +1318,22 @@ export function initChat() {
         loadOlderWrap.classList.remove('d-none');
     };
 
+    const replaceMessages = (loadedMessages, highlightId) => {
+        const unsentMessages = state.messages.filter((item) => item.id === null);
+
+        state.messages = [...loadedMessages, ...unsentMessages];
+        renderAllMessages();
+
+        if (highlightId === null) {
+            scrollToBottom();
+            return;
+        }
+
+        state.isFollowingLatest = false;
+        highlightMessage(highlightId);
+        updateJumpButton();
+    };
+
     const loadMessages = async ({ before = null, around = null, highlightId = null } = {}) => {
         const wasInitialLoad = before === null;
 
@@ -1278,7 +1342,7 @@ export function initChat() {
             listElement.innerHTML = '';
         }
 
-        const params = { limit: 50 };
+        const params = { limit: MESSAGE_PAGE_SIZE };
 
         if (before !== null) {
             params.before = before;
@@ -1302,18 +1366,7 @@ export function initChat() {
                 renderAllMessages();
                 feedElement.scrollTop = feedElement.scrollHeight - previousScrollHeight;
             } else {
-                const unsentMessages = state.messages.filter((item) => item.id === null);
-
-                state.messages = [...(payload.messages || []), ...unsentMessages];
-                renderAllMessages();
-
-                if (highlightId !== null) {
-                    state.isFollowingLatest = false;
-                    highlightMessage(highlightId);
-                    updateJumpButton();
-                } else {
-                    scrollToBottom();
-                }
+                replaceMessages(payload.messages || [], highlightId);
             }
         } catch (error) {
             const errorAlert = document.createElement('div');
@@ -1404,6 +1457,44 @@ export function initChat() {
         return { ...payload, ...completeMessage };
     };
 
+    const receiveUpdate = async (eventPayload, channelName) => {
+        const messageId = eventPayload.message_id;
+        const completeUpdate = await completePayload(eventPayload, messageId, channelName);
+        const target = state.messages.find((item) => item.id === messageId);
+
+        if (target && completeUpdate) {
+            target.content = completeUpdate.content;
+            target.edited_at = eventPayload.edited_at;
+            target.is_pinned = eventPayload.is_pinned;
+            target.mentioned_user_ids = eventPayload.mentioned_user_ids;
+            refreshMessage(target);
+        }
+
+        pinsPopout.refresh();
+    };
+
+    const receiveTyping = (whisperPayload) => {
+        if (! whisperPayload || whisperPayload.user_id === authUserId) {
+            return;
+        }
+
+        const existing = state.typingUsers.get(whisperPayload.user_id);
+
+        if (existing) {
+            window.clearTimeout(existing.timerId);
+        }
+
+        const timerId = window.setTimeout(() => {
+            clearTypingForUser(whisperPayload.user_id);
+        }, TYPING_TTL_MS);
+
+        state.typingUsers.set(whisperPayload.user_id, {
+            username: whisperPayload.username || t('chat.someone'),
+            timerId
+        });
+        renderTypingIndicator();
+    };
+
     const bindEchoChannel = () => {
         if (! window.Echo) {
             return;
@@ -1433,21 +1524,7 @@ export function initChat() {
                     receiveMessage({ message: incoming, nonce });
                 }
             })
-            .listen('.message.updated', async (eventPayload) => {
-                const messageId = eventPayload.message_id;
-                const completeUpdate = await completePayload(eventPayload, messageId, channelName);
-                const target = state.messages.find((item) => item.id === messageId);
-
-                if (target && completeUpdate) {
-                    target.content = completeUpdate.content;
-                    target.edited_at = eventPayload.edited_at;
-                    target.is_pinned = eventPayload.is_pinned;
-                    target.mentioned_user_ids = eventPayload.mentioned_user_ids;
-                    refreshMessage(target);
-                }
-
-                pinsPopout.refresh();
-            })
+            .listen('.message.updated', (eventPayload) => receiveUpdate(eventPayload, channelName))
             .listen('.message.deleted', (eventPayload) => {
                 removeMessageById(eventPayload.message_id);
                 pinsPopout.refresh();
@@ -1465,27 +1542,7 @@ export function initChat() {
                     refreshMessage(target);
                 }
             })
-            .listenForWhisper('typing', (whisperPayload) => {
-                if (! whisperPayload || whisperPayload.user_id === authUserId) {
-                    return;
-                }
-
-                const existing = state.typingUsers.get(whisperPayload.user_id);
-
-                if (existing) {
-                    window.clearTimeout(existing.timerId);
-                }
-
-                const timerId = window.setTimeout(() => {
-                    clearTypingForUser(whisperPayload.user_id);
-                }, TYPING_TTL_MS);
-
-                state.typingUsers.set(whisperPayload.user_id, {
-                    username: whisperPayload.username || t('chat.someone'),
-                    timerId
-                });
-                renderTypingIndicator();
-            });
+            .listenForWhisper('typing', receiveTyping);
     };
 
     const renderPendingAttachments = () => {
@@ -1510,17 +1567,17 @@ export function initChat() {
             label.className = 'text-light text-truncate chat-pending-file-name';
             label.textContent = file.name;
 
-            const removeBtn = document.createElement('button');
-            removeBtn.type = 'button';
-            removeBtn.className = 'btn btn-link btn-sm text-danger p-0 text-decoration-none';
-            removeBtn.textContent = 'x';
-            removeBtn.addEventListener('click', () => {
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'btn btn-link btn-sm text-danger p-0 text-decoration-none';
+            removeButton.textContent = 'x';
+            removeButton.addEventListener('click', () => {
                 state.pendingFiles.splice(fileIndex, 1);
                 renderPendingAttachments();
             });
 
             chip.appendChild(label);
-            chip.appendChild(removeBtn);
+            chip.appendChild(removeButton);
             attachmentBar.appendChild(chip);
         });
     };
@@ -1672,7 +1729,7 @@ export function initChat() {
         }
     });
 
-    uploadBtn.addEventListener('click', () => {
+    uploadButton.addEventListener('click', () => {
         fileInput.click();
     });
 
@@ -1683,28 +1740,29 @@ export function initChat() {
         inputElement.focus();
     };
 
-    emojiBtn.innerHTML = ACTION_ICONS.react;
-    emojiBtn.addEventListener('click', () => {
-        toggleEmojiPicker(emojiBtn, insertEmoji, {
+    emojiButton.innerHTML = ACTION_ICONS.react;
+    emojiButton.addEventListener('click', () => {
+        toggleEmojiPicker(emojiButton, insertEmoji, {
             placement: 'top-end',
             offsetPx: COMPOSER_PICKER_OFFSET_PX
         });
     });
 
     fileInput.addEventListener('change', () => {
-        const selected = Array.from(fileInput.files || []);
-        state.pendingFiles = [...state.pendingFiles, ...selected].slice(0, 10);
+        const selectedFiles = Array.from(fileInput.files);
+        const allFiles = [...state.pendingFiles, ...selectedFiles];
+        state.pendingFiles = allFiles.slice(0, MAX_PENDING_FILES);
         fileInput.value = '';
         renderPendingAttachments();
     });
 
-    replyCancelBtn.addEventListener('click', () => {
+    replyCancelButton.addEventListener('click', () => {
         state.replyTo = null;
         replyBar.classList.add('d-none');
         replyBar.classList.remove('d-flex');
     });
 
-    loadOlderBtn.addEventListener('click', () => {
+    loadOlderButton.addEventListener('click', () => {
         if (state.messages.length === 0) {
             return;
         }
@@ -1712,7 +1770,7 @@ export function initChat() {
         loadMessages({ before: state.messages[0].id });
     });
 
-    jumpPresentBtn.addEventListener('click', () => {
+    jumpPresentButton.addEventListener('click', () => {
         if (state.hasMoreAfter) {
             loadMessages();
         } else {
@@ -1732,8 +1790,8 @@ export function initChat() {
         }, SCROLLBAR_HIDE_DELAY_MS);
     });
 
-    if (confirmDeleteBtn) {
-        confirmDeleteBtn.addEventListener('click', async () => {
+    if (confirmDeleteButton) {
+        confirmDeleteButton.addEventListener('click', async () => {
             if (! state.pendingDeleteId) {
                 return;
             }
@@ -1741,9 +1799,7 @@ export function initChat() {
             const targetId = state.pendingDeleteId;
             state.pendingDeleteId = null;
 
-            if (deleteModalEl) {
-                window.BootstrapUI.Modal.getOrCreateInstance(deleteModalEl).hide();
-            }
+            window.BootstrapUI.Modal.getOrCreateInstance(deleteModalElement).hide();
 
             try {
                 await window.axios.delete(`/messages/${targetId}`);
@@ -1754,24 +1810,40 @@ export function initChat() {
         });
     }
 
-    inputElement.addEventListener('input', () => {
-        updateSendButton();
-
+    const whisperTyping = () => {
         const now = Date.now();
-
         const canWhisper = Boolean(window.Echo && state.activeEchoChannelName);
         const isWhisperDue = now - state.lastWhisperAt >= TYPING_THROTTLE_MS;
 
-        if (canWhisper && isWhisperDue) {
-            state.lastWhisperAt = now;
-            window.Echo.private(state.activeEchoChannelName).whisper('typing', {
-                user_id: authUserId,
-                username: authDisplayName
-            });
+        if (! canWhisper || ! isWhisperDue) {
+            return;
         }
 
-        const value = inputElement.value;
-        const mentionMatch = value.match(/(?:^|\s)@([A-Za-z0-9_.\-]*)$/);
+        state.lastWhisperAt = now;
+        window.Echo.private(state.activeEchoChannelName).whisper('typing', {
+            user_id: authUserId,
+            username: authDisplayName
+        });
+    };
+
+    const buildMentionOption = (candidate, isActive, inputText) => {
+        const optionButton = document.createElement('button');
+        optionButton.type = 'button';
+        optionButton.className = 'dropdown-item small rounded py-1 px-2';
+        optionButton.classList.toggle('active', isActive);
+        optionButton.textContent = candidate;
+        optionButton.addEventListener('click', () => {
+            inputElement.value = inputText.replace(/@[A-Za-z0-9_.\-]*$/, `${candidate} `);
+            mentionDropdown.classList.add('d-none');
+            inputElement.focus();
+        });
+
+        return optionButton;
+    };
+
+    const updateMentionDropdown = () => {
+        const inputText = inputElement.value;
+        const mentionMatch = inputText.match(/(?:^|\s)@([A-Za-z0-9_.\-]*)$/);
 
         if (! mentionMatch) {
             mentionDropdown.classList.add('d-none');
@@ -1782,9 +1854,9 @@ export function initChat() {
         const matchingCandidates = state.mentionCandidates.filter((candidate) => {
             return candidate.toLowerCase().startsWith(prefix);
         });
-        const filtered = matchingCandidates.slice(0, MAX_MENTION_SUGGESTIONS);
+        const suggestions = matchingCandidates.slice(0, MAX_MENTION_SUGGESTIONS);
 
-        if (filtered.length === 0) {
+        if (suggestions.length === 0) {
             mentionDropdown.classList.add('d-none');
             return;
         }
@@ -1792,19 +1864,16 @@ export function initChat() {
         mentionDropdown.innerHTML = '';
         mentionDropdown.classList.remove('d-none');
 
-        filtered.forEach((candidate, candidateIndex) => {
-            const optionBtn = document.createElement('button');
-            optionBtn.type = 'button';
-            optionBtn.className = 'dropdown-item small rounded py-1 px-2';
-            optionBtn.classList.toggle('active', candidateIndex === 0);
-            optionBtn.textContent = candidate;
-            optionBtn.addEventListener('click', () => {
-                inputElement.value = value.replace(/@[A-Za-z0-9_.\-]*$/, `${candidate} `);
-                mentionDropdown.classList.add('d-none');
-                inputElement.focus();
-            });
-            mentionDropdown.appendChild(optionBtn);
+        suggestions.forEach((candidate, candidateIndex) => {
+            const isActive = candidateIndex === 0;
+            mentionDropdown.appendChild(buildMentionOption(candidate, isActive, inputText));
         });
+    };
+
+    inputElement.addEventListener('input', () => {
+        updateSendButton();
+        whisperTyping();
+        updateMentionDropdown();
     });
 
     inputElement.addEventListener('keydown', (keyEvent) => {
@@ -1815,7 +1884,9 @@ export function initChat() {
         const options = Array.from(mentionDropdown.children);
         const activeIndex = options.findIndex((option) => option.classList.contains('active'));
 
-        if (keyEvent.key === 'Tab' && ! keyEvent.shiftKey) {
+        const isPickKey = keyEvent.key === 'Enter' || keyEvent.key === 'Tab';
+
+        if (isPickKey && ! keyEvent.shiftKey) {
             keyEvent.preventDefault();
             options[activeIndex].click();
             return;
@@ -1833,6 +1904,37 @@ export function initChat() {
         options[nextIndex].classList.add('active');
         options[nextIndex].scrollIntoView({ block: 'nearest' });
     });
+
+    const buildOptimisticMessage = (nonce, textValue) => {
+        return {
+            id: null,
+            nonce,
+            isOptimistic: true,
+            content: textValue,
+            created_at_ts: Math.floor(Date.now() / MS_PER_SECOND),
+            timestamp_label: t('chat.sending'),
+            micro_time: '',
+            edited_at: null,
+            reply_to: state.replyTo
+                ? {
+                    id: state.replyTo.id,
+                    author_name: state.replyTo.author.display_name,
+                    content: (state.replyTo.content || '').slice(
+                        0,
+                        OPTIMISTIC_REPLY_SNIPPET_LENGTH
+                    )
+                }
+                : null,
+            attachments: [],
+            reactions: [],
+            author: {
+                id: authUserId,
+                username: authUsername,
+                display_name: authDisplayName,
+                avatar_url: authAvatarUrl
+            }
+        };
+    };
 
     const sendInOrder = async (previousSend, endpoint, formData) => {
         await previousSend;
@@ -1863,31 +1965,7 @@ export function initChat() {
             formData.append('attachments[]', file);
         });
 
-        const optimisticMessage = {
-            id: null,
-            nonce,
-            isOptimistic: true,
-            content: textValue,
-            created_at_ts: Math.floor(Date.now() / 1000),
-            timestamp_label: t('chat.sending'),
-            micro_time: '',
-            edited_at: null,
-            reply_to: state.replyTo
-                ? {
-                    id: state.replyTo.id,
-                    author_name: state.replyTo.author.display_name,
-                    content: (state.replyTo.content || '').slice(0, 80)
-                }
-                : null,
-            attachments: [],
-            reactions: [],
-            author: {
-                id: authUserId,
-                username: authUsername,
-                display_name: authDisplayName,
-                avatar_url: authAvatarUrl
-            }
-        };
+        const optimisticMessage = buildOptimisticMessage(nonce, textValue);
 
         insertMessage(optimisticMessage);
         scrollToBottom();
@@ -2028,11 +2106,7 @@ export function initChat() {
 
     const urlParams = new URLSearchParams(window.location.search);
     const aroundParam = Number(urlParams.get('around') || 0);
-    let initialAround = null;
-
-    if (aroundParam > 0) {
-        initialAround = aroundParam;
-    }
+    const initialAround = aroundParam > 0 ? aroundParam : null;
 
     markConversationOpened();
     loadMentionCandidates();

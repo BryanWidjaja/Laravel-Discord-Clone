@@ -18,7 +18,7 @@ function lookupMessage(messages, key) {
     return typeof message === 'string' ? message : null;
 }
 
-export function getLocale() {
+function getLocale() {
     return loadConfig().locale;
 }
 

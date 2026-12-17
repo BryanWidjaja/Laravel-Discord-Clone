@@ -1,10 +1,15 @@
 import { getIntlLocale, t } from './i18n';
 import { isPhoneView, syncPhoneDetails } from './phone-view';
-import { initServerSearchExpand } from './server-search';
 import { isShownOffline } from './presence';
 import { showErrorToast, showLinkToast, showSuccessToast } from './toast';
 import { channelUnreadKey, markUnread, renderUnreadMarkers, roomUnreadKey } from './unread';
 
+const SEARCH_EXPANDED_CLASS = 'is-expanded';
+const MIN_GROUP_MEMBERS = 1;
+const COPY_FEEDBACK_MS = 1800;
+const DEFAULT_INVITE_EXPIRATION = 'never';
+const MIN_SEARCH_QUERY_LENGTH = 2;
+const SEARCH_DEBOUNCE_MS = 280;
 const FRIENDS_PAGE_URL = '/home';
 const PRESENCE_REFRESH_DELAY_MS = 500;
 const STALE_PRESENCE_RECHECK_MS = 185000;
@@ -46,6 +51,36 @@ function getSearchResultTimeFormat() {
     return searchResultTimeFormat;
 }
 
+function filterFriendRows(inputElement, listSelector) {
+    const query = inputElement.value.trim().toLowerCase();
+    const container = document.querySelector(listSelector);
+
+    if (! container) {
+        return;
+    }
+
+    const rows = container.querySelectorAll('[data-friend-item]');
+    const emptyLine = container.parentElement.querySelector('[data-friend-search-empty]');
+    let visibleCount = 0;
+
+    rows.forEach((row) => {
+        const searchable = (row.getAttribute('data-friend-item') || '').toLowerCase();
+        const isMatch = query === '' || searchable.includes(query);
+
+        row.classList.toggle('d-none', ! isMatch);
+
+        if (isMatch) {
+            visibleCount += 1;
+        }
+    });
+
+    if (emptyLine) {
+        const hasNoMatch = query !== '' && rows.length > 0 && visibleCount === 0;
+
+        emptyLine.classList.toggle('d-none', ! hasNoMatch);
+    }
+}
+
 function initFriendSearchFilters() {
     const searchInputs = document.querySelectorAll('[data-friend-search]');
 
@@ -57,33 +92,7 @@ function initFriendSearchFilters() {
         }
 
         inputElement.addEventListener('input', () => {
-            const query = inputElement.value.trim().toLowerCase();
-            const container = document.querySelector(listSelector);
-
-            if (! container) {
-                return;
-            }
-
-            const rows = container.querySelectorAll('[data-friend-item]');
-            const emptyLine = container.parentElement.querySelector('[data-friend-search-empty]');
-            let visibleCount = 0;
-
-            rows.forEach((row) => {
-                const searchable = (row.getAttribute('data-friend-item') || '').toLowerCase();
-                const isMatch = query === '' || searchable.includes(query);
-
-                row.classList.toggle('d-none', ! isMatch);
-
-                if (isMatch) {
-                    visibleCount += 1;
-                }
-            });
-
-            if (emptyLine) {
-                const hasNoMatch = query !== '' && rows.length > 0 && visibleCount === 0;
-
-                emptyLine.classList.toggle('d-none', ! hasNoMatch);
-            }
+            filterFriendRows(inputElement, listSelector);
         });
     });
 }
@@ -99,21 +108,9 @@ function initCreateChatRoomModal() {
     const groupFieldsWrap = formElement.querySelector('[data-group-only-fields]');
 
     const syncGroupVisibility = () => {
-        let checkedCount = 0;
+        const checkedBoxes = [...checkboxes].filter((checkbox) => checkbox.checked);
 
-        checkboxes.forEach((checkbox) => {
-            if (checkbox.checked) {
-                checkedCount += 1;
-            }
-        });
-
-        if (groupFieldsWrap) {
-            if (checkedCount > 1) {
-                groupFieldsWrap.classList.remove('d-none');
-            } else {
-                groupFieldsWrap.classList.add('d-none');
-            }
-        }
+        groupFieldsWrap?.classList.toggle('d-none', checkedBoxes.length <= MIN_GROUP_MEMBERS);
     };
 
     checkboxes.forEach((checkbox) => {
@@ -123,6 +120,22 @@ function initCreateChatRoomModal() {
     syncGroupVisibility();
 }
 
+function showCreateServerStepTwo(steps) {
+    steps.stepOne.classList.add('d-none');
+    steps.stepTwo.classList.remove('d-none');
+    steps.nextButton.classList.add('d-none');
+    steps.backButton.classList.remove('d-none');
+    steps.submitButton.classList.remove('d-none');
+}
+
+function showCreateServerStepOne(steps) {
+    steps.stepTwo.classList.add('d-none');
+    steps.stepOne.classList.remove('d-none');
+    steps.backButton.classList.add('d-none');
+    steps.submitButton.classList.add('d-none');
+    steps.nextButton.classList.remove('d-none');
+}
+
 function initCreateServerSteps() {
     const formElement = document.querySelector('[data-create-server-form]');
 
@@ -130,41 +143,35 @@ function initCreateServerSteps() {
         return;
     }
 
-    const stepOne = formElement.querySelector('[data-create-server-step="1"]');
-    const stepTwo = formElement.querySelector('[data-create-server-step="2"]');
-    const nextButton = formElement.querySelector('[data-create-server-next]');
-    const backButton = formElement.querySelector('[data-create-server-back]');
-    const submitButton = formElement.querySelector('[data-create-server-submit]');
+    const steps = {
+        stepOne: formElement.querySelector('[data-create-server-step="1"]'),
+        stepTwo: formElement.querySelector('[data-create-server-step="2"]'),
+        nextButton: formElement.querySelector('[data-create-server-next]'),
+        backButton: formElement.querySelector('[data-create-server-back]'),
+        submitButton: formElement.querySelector('[data-create-server-submit]')
+    };
 
-    if (! stepOne || ! stepTwo || ! nextButton || ! backButton || ! submitButton) {
+    if (Object.values(steps).some((stepElement) => ! stepElement)) {
         return;
     }
 
-    nextButton.addEventListener('click', () => {
+    steps.nextButton.addEventListener('click', () => {
         const nameInput = formElement.querySelector('#create_server_name');
-        const descInput = formElement.querySelector('#create_server_description');
+        const descriptionInput = formElement.querySelector('#create_server_description');
 
         if (nameInput && ! nameInput.reportValidity()) {
             return;
         }
 
-        if (descInput && ! descInput.reportValidity()) {
+        if (descriptionInput && ! descriptionInput.reportValidity()) {
             return;
         }
 
-        stepOne.classList.add('d-none');
-        stepTwo.classList.remove('d-none');
-        nextButton.classList.add('d-none');
-        backButton.classList.remove('d-none');
-        submitButton.classList.remove('d-none');
+        showCreateServerStepTwo(steps);
     });
 
-    backButton.addEventListener('click', () => {
-        stepTwo.classList.add('d-none');
-        stepOne.classList.remove('d-none');
-        backButton.classList.add('d-none');
-        submitButton.classList.add('d-none');
-        nextButton.classList.remove('d-none');
+    steps.backButton.addEventListener('click', () => {
+        showCreateServerStepOne(steps);
     });
 }
 
@@ -185,6 +192,14 @@ function initChannelSlugInputs() {
     });
 }
 
+function hasFieldChanged(field) {
+    if (field.hasAttribute('data-initial-checked')) {
+        return field.checked !== (field.getAttribute('data-initial-checked') === '1');
+    }
+
+    return field.value !== (field.getAttribute('data-initial-value') || '');
+}
+
 function initLiveDiffForms() {
     const forms = document.querySelectorAll('[data-live-diff-form]');
 
@@ -200,29 +215,9 @@ function initLiveDiffForms() {
         );
 
         const evaluateDiff = () => {
-            let hasChanged = false;
+            const hasChanged = trackedInputs.some(hasFieldChanged);
 
-            trackedInputs.forEach((field) => {
-                if (field.hasAttribute('data-initial-checked')) {
-                    const initialChecked = field.getAttribute('data-initial-checked') === '1';
-
-                    if (field.checked !== initialChecked) {
-                        hasChanged = true;
-                    }
-                } else {
-                    const initialValue = field.getAttribute('data-initial-value') || '';
-
-                    if (field.value !== initialValue) {
-                        hasChanged = true;
-                    }
-                }
-            });
-
-            if (hasChanged) {
-                saveWrap.classList.remove('d-none');
-            } else {
-                saveWrap.classList.add('d-none');
-            }
+            saveWrap.classList.toggle('d-none', ! hasChanged);
         };
 
         trackedInputs.forEach((field) => {
@@ -257,6 +252,46 @@ function initEmailRevealToggle() {
     });
 }
 
+function bindCopyInvite(copyButton, linkInput) {
+    copyButton.addEventListener('click', async () => {
+        if (! linkInput.value) {
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(linkInput.value);
+            copyButton.textContent = t('workspace.copied');
+            window.setTimeout(() => {
+                copyButton.textContent = t('workspace.copy');
+            }, COPY_FEEDBACK_MS);
+        } catch (error) {
+            linkInput.select();
+        }
+    });
+}
+
+function bindGenerateInvite(generateButton, linkInput, expirationSelect) {
+    generateButton.addEventListener('click', async () => {
+        const endpointUrl = generateButton.getAttribute('data-invite-url');
+
+        if (! endpointUrl) {
+            return;
+        }
+
+        const expiration = expirationSelect ? expirationSelect.value : DEFAULT_INVITE_EXPIRATION;
+
+        try {
+            const response = await window.axios.post(endpointUrl, { expiration });
+
+            if (response.data && response.data.url) {
+                linkInput.value = response.data.url;
+            }
+        } catch (error) {
+            showErrorToast(error);
+        }
+    });
+}
+
 function initInviteModalControls() {
     const copyButton = document.querySelector('[data-copy-invite-btn]');
     const linkInput = document.querySelector('[data-invite-link-input]');
@@ -264,50 +299,35 @@ function initInviteModalControls() {
     const expirationSelect = document.querySelector('[data-invite-expiration]');
 
     if (copyButton && linkInput) {
-        copyButton.addEventListener('click', async () => {
-            if (linkInput.value) {
-                try {
-                    await navigator.clipboard.writeText(linkInput.value);
-                    copyButton.textContent = t('workspace.copied');
-                    window.setTimeout(() => {
-                        copyButton.textContent = t('workspace.copy');
-                    }, 1800);
-                } catch (error) {
-                    linkInput.select();
-                }
-            }
-        });
+        bindCopyInvite(copyButton, linkInput);
     }
 
     if (generateButton && linkInput) {
-        generateButton.addEventListener('click', async () => {
-            const endpointUrl = generateButton.getAttribute('data-invite-url');
-
-            if (! endpointUrl) {
-                return;
-            }
-
-            let expiration = 'never';
-
-            if (expirationSelect) {
-                expiration = expirationSelect.value;
-            }
-
-            try {
-                const response = await window.axios.post(endpointUrl, { expiration });
-
-                if (response.data && response.data.url) {
-                    linkInput.value = response.data.url;
-                }
-            } catch (error) {
-                showErrorToast(error);
-            }
-        });
+        bindGenerateInvite(generateButton, linkInput, expirationSelect);
     }
 }
 
 function isDesktopWidth() {
     return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
+function toggleMemberList(toggleButton, applyVisibility) {
+    if (isPhoneView()) {
+        return;
+    }
+
+    if (! isDesktopWidth()) {
+        const isOverlayOpen = document.body.classList.toggle(MEMBER_OVERLAY_CLASS);
+
+        toggleButton.setAttribute('aria-pressed', String(isOverlayOpen));
+
+        return;
+    }
+
+    const isHidden = ! document.body.classList.contains(MEMBER_LIST_HIDDEN_CLASS);
+
+    window.localStorage.setItem(MEMBER_LIST_STORAGE_KEY, String(isHidden));
+    applyVisibility(isHidden);
 }
 
 function initMemberListToggle() {
@@ -329,23 +349,86 @@ function initMemberListToggle() {
     }
 
     toggleButton.addEventListener('click', () => {
-        if (isPhoneView()) {
-            return;
-        }
-
-        if (! isDesktopWidth()) {
-            const isOverlayOpen = document.body.classList.toggle(MEMBER_OVERLAY_CLASS);
-
-            toggleButton.setAttribute('aria-pressed', String(isOverlayOpen));
-
-            return;
-        }
-
-        const isHidden = ! document.body.classList.contains(MEMBER_LIST_HIDDEN_CLASS);
-
-        window.localStorage.setItem(MEMBER_LIST_STORAGE_KEY, String(isHidden));
-        applyVisibility(isHidden);
+        toggleMemberList(toggleButton, applyVisibility);
     });
+}
+
+function buildSearchMetaLine(item) {
+    const metaLine = document.createElement('div');
+    metaLine.className = 'small fw-semibold text-primary';
+    const createdLabel = item.created_at_iso
+        ? getSearchResultTimeFormat().format(new Date(item.created_at_iso))
+        : '';
+    const metaParts = [
+        `#${item.channel_name}`,
+        item.author.display_name,
+        createdLabel
+    ];
+    metaLine.textContent = metaParts.join(' · ');
+
+    return metaLine;
+}
+
+function buildSearchResultLink(item, resultsBox) {
+    const linkElement = document.createElement('a');
+    linkElement.href = item.jump_url;
+    linkElement.className = 'd-block p-2 rounded text-decoration-none '
+        + 'text-light mb-1 surface-secondary';
+
+    const contentLine = document.createElement('div');
+    contentLine.className = 'small text-light text-truncate';
+    contentLine.textContent = item.content || '';
+
+    linkElement.appendChild(buildSearchMetaLine(item));
+    linkElement.appendChild(contentLine);
+
+    linkElement.addEventListener('click', (clickEvent) => {
+        if (typeof window.DiscordChatSwitch === 'function') {
+            clickEvent.preventDefault();
+            resultsBox.classList.add('d-none');
+            window.DiscordChatSwitch(
+                'channel',
+                item.channel_id,
+                item.channel_name,
+                item.jump_url,
+                item.id
+            );
+        }
+    });
+
+    return linkElement;
+}
+
+function renderSearchResults(resultsBox, items) {
+    resultsBox.classList.remove('d-none');
+
+    if (items.length === 0) {
+        const emptyResult = document.createElement('div');
+        emptyResult.className = 'small text-secondary p-2';
+        emptyResult.textContent = t('workspace.no_matching_messages');
+        resultsBox.replaceChildren(emptyResult);
+
+        return;
+    }
+
+    const links = items.map((item) => buildSearchResultLink(item, resultsBox));
+    resultsBox.replaceChildren(...links);
+}
+
+async function runServerSearch(searchInput, resultsBox, query) {
+    const searchUrl = searchInput.getAttribute('data-search-url');
+
+    if (! searchUrl) {
+        return;
+    }
+
+    try {
+        const response = await window.axios.get(searchUrl, { params: { q: query } });
+        renderSearchResults(resultsBox, response.data.results || []);
+    } catch (error) {
+        resultsBox.classList.add('d-none');
+        showErrorToast(error);
+    }
 }
 
 function initServerSearch() {
@@ -365,80 +448,16 @@ function initServerSearch() {
             window.clearTimeout(debounceTimer);
         }
 
-        if (query.length < 2) {
+        if (query.length < MIN_SEARCH_QUERY_LENGTH) {
             resultsBox.classList.add('d-none');
             resultsBox.innerHTML = '';
+
             return;
         }
 
-        debounceTimer = window.setTimeout(async () => {
-            const searchUrl = searchInput.getAttribute('data-search-url');
-
-            if (! searchUrl) {
-                return;
-            }
-
-            try {
-                const response = await window.axios.get(searchUrl, { params: { q: query } });
-                const items = response.data.results || [];
-                resultsBox.classList.remove('d-none');
-
-                if (items.length === 0) {
-                    const emptyResult = document.createElement('div');
-                    emptyResult.className = 'small text-secondary p-2';
-                    emptyResult.textContent = t('workspace.no_matching_messages');
-                    resultsBox.replaceChildren(emptyResult);
-                    return;
-                }
-
-                resultsBox.innerHTML = '';
-
-                items.forEach((item) => {
-                    const linkElement = document.createElement('a');
-                    linkElement.href = item.jump_url;
-                    linkElement.className = 'd-block p-2 rounded text-decoration-none '
-                        + 'text-light mb-1 surface-secondary';
-
-                    const metaLine = document.createElement('div');
-                    metaLine.className = 'small fw-semibold text-primary';
-                    const createdLabel = item.created_at_iso
-                        ? getSearchResultTimeFormat().format(new Date(item.created_at_iso))
-                        : '';
-                    const metaParts = [
-                        `#${item.channel_name}`,
-                        item.author.display_name,
-                        createdLabel
-                    ];
-                    metaLine.textContent = metaParts.join(' · ');
-
-                    const contentLine = document.createElement('div');
-                    contentLine.className = 'small text-light text-truncate';
-                    contentLine.textContent = item.content || '';
-
-                    linkElement.appendChild(metaLine);
-                    linkElement.appendChild(contentLine);
-
-                    linkElement.addEventListener('click', (clickEvent) => {
-                        if (typeof window.DiscordChatSwitch === 'function') {
-                            clickEvent.preventDefault();
-                            resultsBox.classList.add('d-none');
-                            window.DiscordChatSwitch(
-                                'channel',
-                                item.channel_id,
-                                item.channel_name,
-                                item.jump_url,
-                                item.id
-                            );
-                        }
-                    });
-
-                    resultsBox.appendChild(linkElement);
-                });
-            } catch (error) {
-                resultsBox.classList.add('d-none');
-                showErrorToast(error);
-            }
-        }, 280);
+        debounceTimer = window.setTimeout(() => {
+            runServerSearch(searchInput, resultsBox, query);
+        }, SEARCH_DEBOUNCE_MS);
     });
 
     document.addEventListener('click', (clickEvent) => {
@@ -522,11 +541,13 @@ async function refreshServerPage(serverId) {
 
         if (statusCode === 403) {
             window.location.assign(FRIENDS_PAGE_URL);
+
             return;
         }
 
         if (statusCode === 404) {
             window.location.assign(`/servers/${serverId}`);
+
             return;
         }
 
@@ -748,6 +769,41 @@ function initFlashToast() {
     if (flashElement) {
         showSuccessToast(flashElement.dataset.flashToast);
     }
+}
+
+function setSearchExpanded(searchElement, toggleButton, isExpanded) {
+    searchElement.classList.toggle(SEARCH_EXPANDED_CLASS, isExpanded);
+    toggleButton.setAttribute('aria-expanded', String(isExpanded));
+}
+
+function initServerSearchExpand() {
+    const toggleButton = document.querySelector('[data-server-search-toggle]');
+    const searchElement = document.querySelector('.server-search');
+    const searchInput = searchElement?.querySelector('[data-server-search-input]');
+
+    if (! toggleButton || ! searchInput) {
+        return;
+    }
+
+    toggleButton.addEventListener('click', () => {
+        setSearchExpanded(searchElement, toggleButton, true);
+        searchInput.focus();
+    });
+
+    searchInput.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key !== 'Escape') {
+            return;
+        }
+
+        setSearchExpanded(searchElement, toggleButton, false);
+        toggleButton.focus();
+    });
+
+    searchInput.addEventListener('blur', () => {
+        if (searchInput.value.trim() === '') {
+            setSearchExpanded(searchElement, toggleButton, false);
+        }
+    });
 }
 
 export function initWorkspace() {

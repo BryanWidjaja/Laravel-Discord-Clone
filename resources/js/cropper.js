@@ -1,5 +1,234 @@
 import { t } from './i18n';
 
+const CANVAS_BACKGROUND = '#1e1f22';
+const OVERLAY_COLOR = 'rgba(0, 0, 0, 0.58)';
+const OUTLINE_COLOR = '#5865f2';
+const OUTLINE_WIDTH = 2;
+const CIRCLE_RADIUS_RATIO = 0.4;
+const RECT_WIDTH_RATIO = 0.86;
+const RECT_ASPECT_DIVISOR = 2;
+const HALF_DIVISOR = 2;
+const CIRCLE_OUTPUT_SIZE = 256;
+const RECT_OUTPUT_WIDTH = 640;
+const RECT_OUTPUT_HEIGHT = 320;
+
+function circleRadius(width, height) {
+    return Math.min(width, height) * CIRCLE_RADIUS_RATIO;
+}
+
+function rectBox(width, height) {
+    const rectWidth = width * RECT_WIDTH_RATIO;
+    const rectHeight = rectWidth / RECT_ASPECT_DIVISOR;
+
+    return {
+        x: (width - rectWidth) / HALF_DIVISOR,
+        y: (height - rectHeight) / HALF_DIVISOR,
+        width: rectWidth,
+        height: rectHeight
+    };
+}
+
+function cropBoxFor(shape, width, height) {
+    if (shape === 'circle') {
+        const radius = circleRadius(width, height);
+
+        return {
+            x: width / HALF_DIVISOR - radius,
+            y: height / HALF_DIVISOR - radius,
+            width: radius * HALF_DIVISOR,
+            height: radius * HALF_DIVISOR
+        };
+    }
+
+    return rectBox(width, height);
+}
+
+function imagePlacement(state, canvas) {
+    const baseScale = Math.max(canvas.width / state.image.width, canvas.height / state.image.height);
+    const scaledWidth = state.image.width * baseScale * state.zoom;
+    const scaledHeight = state.image.height * baseScale * state.zoom;
+
+    return {
+        x: (canvas.width - scaledWidth) / HALF_DIVISOR + state.offsetX,
+        y: (canvas.height - scaledHeight) / HALF_DIVISOR + state.offsetY,
+        width: scaledWidth,
+        height: scaledHeight
+    };
+}
+
+function traceHole(context, shape, width, height) {
+    if (shape === 'circle') {
+        const radius = circleRadius(width, height);
+        context.arc(width / HALF_DIVISOR, height / HALF_DIVISOR, radius, 0, Math.PI * 2, true);
+
+        return;
+    }
+
+    const box = rectBox(width, height);
+    context.rect(box.x + box.width, box.y, -box.width, box.height);
+}
+
+function traceOutline(context, shape, width, height) {
+    if (shape === 'circle') {
+        const radius = circleRadius(width, height);
+        context.arc(width / HALF_DIVISOR, height / HALF_DIVISOR, radius, 0, Math.PI * 2);
+
+        return;
+    }
+
+    const box = rectBox(width, height);
+    context.rect(box.x, box.y, box.width, box.height);
+}
+
+function drawCanvas(context, canvas, state) {
+    if (! context) {
+        return;
+    }
+
+    const { width, height } = canvas;
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = CANVAS_BACKGROUND;
+    context.fillRect(0, 0, width, height);
+
+    if (state.image) {
+        const placement = imagePlacement(state, canvas);
+        context.drawImage(state.image, placement.x, placement.y, placement.width, placement.height);
+    }
+
+    context.save();
+    context.fillStyle = OVERLAY_COLOR;
+    context.beginPath();
+    context.rect(0, 0, width, height);
+    traceHole(context, state.shape, width, height);
+    context.fill('evenodd');
+    context.strokeStyle = OUTLINE_COLOR;
+    context.lineWidth = OUTLINE_WIDTH;
+    context.beginPath();
+    traceOutline(context, state.shape, width, height);
+    context.stroke();
+    context.restore();
+}
+
+function renderCroppedDataUrl(canvas, state) {
+    const exportCanvas = document.createElement('canvas');
+    const isCircle = state.shape === 'circle';
+    const outputWidth = isCircle ? CIRCLE_OUTPUT_SIZE : RECT_OUTPUT_WIDTH;
+    const outputHeight = isCircle ? CIRCLE_OUTPUT_SIZE : RECT_OUTPUT_HEIGHT;
+    exportCanvas.width = outputWidth;
+    exportCanvas.height = outputHeight;
+    const exportContext = exportCanvas.getContext('2d');
+
+    if (! exportContext) {
+        return null;
+    }
+
+    const placement = imagePlacement(state, canvas);
+    const cropBox = cropBoxFor(state.shape, canvas.width, canvas.height);
+    const ratioX = outputWidth / cropBox.width;
+    const ratioY = outputHeight / cropBox.height;
+
+    exportContext.drawImage(
+        state.image,
+        (placement.x - cropBox.x) * ratioX,
+        (placement.y - cropBox.y) * ratioY,
+        placement.width * ratioX,
+        placement.height * ratioY
+    );
+
+    return exportCanvas.toDataURL('image/png');
+}
+
+function bindDragEvents(canvas, context, state) {
+    canvas.addEventListener('pointerdown', (downEvent) => {
+        state.isDragging = true;
+        state.dragStartX = downEvent.clientX - state.offsetX;
+        state.dragStartY = downEvent.clientY - state.offsetY;
+        canvas.setPointerCapture(downEvent.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (moveEvent) => {
+        if (! state.isDragging) {
+            return;
+        }
+
+        state.offsetX = moveEvent.clientX - state.dragStartX;
+        state.offsetY = moveEvent.clientY - state.dragStartY;
+        drawCanvas(context, canvas, state);
+    });
+
+    canvas.addEventListener('pointerup', (upEvent) => {
+        state.isDragging = false;
+        canvas.releasePointerCapture(upEvent.pointerId);
+    });
+}
+
+function bindApplyButton(applyButton, modalElement, canvas, state) {
+    applyButton.addEventListener('click', () => {
+        if (! state.image) {
+            return;
+        }
+
+        const dataUrl = renderCroppedDataUrl(canvas, state);
+
+        if (dataUrl === null) {
+            return;
+        }
+
+        const modalInstance = window.BootstrapUI.Modal.getOrCreateInstance(modalElement);
+        modalInstance.hide();
+
+        if (typeof state.onComplete === 'function') {
+            state.onComplete(dataUrl);
+        }
+    });
+}
+
+function applyCroppedResult(inputElement, croppedDataUrl) {
+    const targetHiddenSelector = inputElement.getAttribute('data-crop-target');
+    const previewSelector = inputElement.getAttribute('data-crop-preview');
+
+    if (targetHiddenSelector) {
+        const hiddenInput = document.querySelector(targetHiddenSelector);
+
+        if (hiddenInput) {
+            hiddenInput.value = croppedDataUrl;
+            hiddenInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }
+
+    if (! previewSelector) {
+        return;
+    }
+
+    const previewElement = document.querySelector(previewSelector);
+
+    if (previewElement instanceof HTMLImageElement) {
+        previewElement.src = croppedDataUrl;
+    } else if (previewElement) {
+        previewElement.style.backgroundImage = `url(${croppedDataUrl})`;
+    }
+}
+
+function bindCropInputs() {
+    document.addEventListener('change', (changeEvent) => {
+        const inputElement = changeEvent.target;
+
+        if (! (inputElement instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const shape = inputElement.getAttribute('data-crop-shape');
+
+        if (! shape || ! inputElement.files || inputElement.files.length === 0) {
+            return;
+        }
+
+        window.DiscordCropper.open(inputElement.files[0], shape, (croppedDataUrl) => {
+            applyCroppedResult(inputElement, croppedDataUrl);
+        });
+    });
+}
+
 export function initImageCropper() {
     const modalElement = document.getElementById('imageCropperModal');
 
@@ -29,155 +258,32 @@ export function initImageCropper() {
         onComplete: null
     };
 
-    const drawCanvas = () => {
-        if (! context) {
-            return;
+    const showLoadedImage = (loadedImage, shape, onComplete) => {
+        state.image = loadedImage;
+        state.shape = shape === 'rect' ? 'rect' : 'circle';
+        state.zoom = 1;
+        state.offsetX = 0;
+        state.offsetY = 0;
+        state.onComplete = onComplete;
+        zoomInput.value = '1';
+
+        if (titleElement) {
+            titleElement.textContent = state.shape === 'circle'
+                ? t('cropper.profile_title')
+                : t('cropper.banner_title');
         }
 
-        const width = canvas.width;
-        const height = canvas.height;
-        context.clearRect(0, 0, width, height);
-        context.fillStyle = '#1e1f22';
-        context.fillRect(0, 0, width, height);
-
-        if (state.image) {
-            const baseScale = Math.max(width / state.image.width, height / state.image.height);
-            const scaledWidth = state.image.width * baseScale * state.zoom;
-            const scaledHeight = state.image.height * baseScale * state.zoom;
-            const drawX = (width - scaledWidth) / 2 + state.offsetX;
-            const drawY = (height - scaledHeight) / 2 + state.offsetY;
-            context.drawImage(state.image, drawX, drawY, scaledWidth, scaledHeight);
-        }
-
-        context.save();
-        context.fillStyle = 'rgba(0, 0, 0, 0.58)';
-        context.beginPath();
-        context.rect(0, 0, width, height);
-
-        if (state.shape === 'circle') {
-            const radius = Math.min(width, height) * 0.4;
-            context.arc(width / 2, height / 2, radius, 0, Math.PI * 2, true);
-        } else {
-            const rectWidth = width * 0.86;
-            const rectHeight = rectWidth / 2;
-            const rectX = (width - rectWidth) / 2;
-            const rectY = (height - rectHeight) / 2;
-            context.rect(rectX + rectWidth, rectY, -rectWidth, rectHeight);
-        }
-
-        context.fill('evenodd');
-        context.strokeStyle = '#5865f2';
-        context.lineWidth = 2;
-        context.beginPath();
-
-        if (state.shape === 'circle') {
-            const radius = Math.min(width, height) * 0.4;
-            context.arc(width / 2, height / 2, radius, 0, Math.PI * 2);
-        } else {
-            const rectWidth = width * 0.86;
-            const rectHeight = rectWidth / 2;
-            const rectX = (width - rectWidth) / 2;
-            const rectY = (height - rectHeight) / 2;
-            context.rect(rectX, rectY, rectWidth, rectHeight);
-        }
-
-        context.stroke();
-        context.restore();
+        window.BootstrapUI.Modal.getOrCreateInstance(modalElement).show();
+        drawCanvas(context, canvas, state);
     };
 
-    canvas.addEventListener('pointerdown', (downEvent) => {
-        state.isDragging = true;
-        state.dragStartX = downEvent.clientX - state.offsetX;
-        state.dragStartY = downEvent.clientY - state.offsetY;
-        canvas.setPointerCapture(downEvent.pointerId);
-    });
-
-    canvas.addEventListener('pointermove', (moveEvent) => {
-        if (! state.isDragging) {
-            return;
-        }
-
-        state.offsetX = moveEvent.clientX - state.dragStartX;
-        state.offsetY = moveEvent.clientY - state.dragStartY;
-        drawCanvas();
-    });
-
-    canvas.addEventListener('pointerup', (upEvent) => {
-        state.isDragging = false;
-        canvas.releasePointerCapture(upEvent.pointerId);
-    });
+    bindDragEvents(canvas, context, state);
+    bindApplyButton(applyButton, modalElement, canvas, state);
+    bindCropInputs();
 
     zoomInput.addEventListener('input', () => {
         state.zoom = Number(zoomInput.value);
-        drawCanvas();
-    });
-
-    applyButton.addEventListener('click', () => {
-        if (! state.image) {
-            return;
-        }
-
-        const exportCanvas = document.createElement('canvas');
-        let outputWidth = 640;
-        let outputHeight = 320;
-
-        if (state.shape === 'circle') {
-            outputWidth = 256;
-            outputHeight = 256;
-        }
-
-        exportCanvas.width = outputWidth;
-        exportCanvas.height = outputHeight;
-        const exportContext = exportCanvas.getContext('2d');
-
-        if (! exportContext) {
-            return;
-        }
-
-        const width = canvas.width;
-        const height = canvas.height;
-        const baseScale = Math.max(width / state.image.width, height / state.image.height);
-        const scaledWidth = state.image.width * baseScale * state.zoom;
-        const scaledHeight = state.image.height * baseScale * state.zoom;
-        const drawX = (width - scaledWidth) / 2 + state.offsetX;
-        const drawY = (height - scaledHeight) / 2 + state.offsetY;
-
-        let cropX = 0;
-        let cropY = 0;
-        let cropWidth = width;
-        let cropHeight = height;
-
-        if (state.shape === 'circle') {
-            const radius = Math.min(width, height) * 0.4;
-            cropX = width / 2 - radius;
-            cropY = height / 2 - radius;
-            cropWidth = radius * 2;
-            cropHeight = radius * 2;
-        } else {
-            cropWidth = width * 0.86;
-            cropHeight = cropWidth / 2;
-            cropX = (width - cropWidth) / 2;
-            cropY = (height - cropHeight) / 2;
-        }
-
-        const ratioX = outputWidth / cropWidth;
-        const ratioY = outputHeight / cropHeight;
-
-        exportContext.drawImage(
-            state.image,
-            (drawX - cropX) * ratioX,
-            (drawY - cropY) * ratioY,
-            scaledWidth * ratioX,
-            scaledHeight * ratioY
-        );
-
-        const dataUrl = exportCanvas.toDataURL('image/png');
-        const modalInstance = window.BootstrapUI.Modal.getOrCreateInstance(modalElement);
-        modalInstance.hide();
-
-        if (typeof state.onComplete === 'function') {
-            state.onComplete(dataUrl);
-        }
+        drawCanvas(context, canvas, state);
     });
 
     window.DiscordCropper = {
@@ -188,30 +294,7 @@ export function initImageCropper() {
                 const loadedImage = new Image();
 
                 loadedImage.onload = () => {
-                    state.image = loadedImage;
-
-                    if (shape === 'rect') {
-                        state.shape = 'rect';
-                    } else {
-                        state.shape = 'circle';
-                    }
-
-                    state.zoom = 1;
-                    state.offsetX = 0;
-                    state.offsetY = 0;
-                    state.onComplete = onComplete;
-                    zoomInput.value = '1';
-
-                    if (titleElement) {
-                        titleElement.textContent = state.shape === 'circle'
-                            ? t('cropper.profile_title')
-                            : t('cropper.banner_title');
-                    }
-
-                    const { Modal } = window.BootstrapUI;
-                    const modalInstance = Modal.getOrCreateInstance(modalElement);
-                    modalInstance.show();
-                    drawCanvas();
+                    showLoadedImage(loadedImage, shape, onComplete);
                 };
 
                 loadedImage.src = String(reader.result);
@@ -220,42 +303,4 @@ export function initImageCropper() {
             reader.readAsDataURL(file);
         }
     };
-
-    document.addEventListener('change', (changeEvent) => {
-        const inputElement = changeEvent.target;
-
-        if (! (inputElement instanceof HTMLInputElement)) {
-            return;
-        }
-
-        const shape = inputElement.getAttribute('data-crop-shape');
-
-        if (! shape || ! inputElement.files || inputElement.files.length === 0) {
-            return;
-        }
-
-        const targetHiddenSelector = inputElement.getAttribute('data-crop-target');
-        const previewSelector = inputElement.getAttribute('data-crop-preview');
-
-        window.DiscordCropper.open(inputElement.files[0], shape, (croppedDataUrl) => {
-            if (targetHiddenSelector) {
-                const hiddenInput = document.querySelector(targetHiddenSelector);
-
-                if (hiddenInput) {
-                    hiddenInput.value = croppedDataUrl;
-                    hiddenInput.dispatchEvent(new Event('input', { bubbles: true }));
-                }
-            }
-
-            if (previewSelector) {
-                const previewElement = document.querySelector(previewSelector);
-
-                if (previewElement instanceof HTMLImageElement) {
-                    previewElement.src = croppedDataUrl;
-                } else if (previewElement) {
-                    previewElement.style.backgroundImage = `url(${croppedDataUrl})`;
-                }
-            }
-        });
-    });
 }

@@ -18,6 +18,7 @@ function waitForChatScreen() {
     return new Promise((resolve) => {
         if (! isDetailsOpen()) {
             resolve();
+
             return;
         }
 
@@ -31,23 +32,93 @@ function waitForChatScreen() {
     });
 }
 
+function showLine(container, text) {
+    const line = document.createElement('p');
+    line.className = 'pins-popout-empty';
+    line.textContent = text;
+    container.replaceChildren(line);
+}
+
+function phoneSlot() {
+    return document.querySelector('[data-phone-pins-slot]');
+}
+
+function buildPinnedItem(message, formatTimestamp, onPick) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'pins-popout-item';
+
+    const author = document.createElement('span');
+    author.className = 'pins-popout-author';
+    author.textContent = message.author.display_name;
+
+    const time = document.createElement('span');
+    time.className = 'chat-message-time';
+    time.textContent = formatTimestamp(message);
+
+    const content = document.createElement('span');
+    const attachmentNames = message.attachments.map((attachment) => attachment.original_name);
+    content.className = 'pins-popout-content';
+    content.textContent = message.content || attachmentNames.join(', ');
+
+    item.append(author, time, content);
+    item.addEventListener('click', () => {
+        onPick(message.id);
+    });
+
+    return item;
+}
+
+async function loadInto(container, { getPinsUrl, formatTimestamp, onPick, onFailure }) {
+    const requestedUrl = getPinsUrl();
+
+    try {
+        const response = await window.axios.get(requestedUrl);
+        const { messages } = response.data;
+
+        if (requestedUrl !== getPinsUrl()) {
+            return;
+        }
+
+        if (messages.length === 0) {
+            showLine(container, t('pins.empty'));
+
+            return;
+        }
+
+        const items = messages.map((message) => buildPinnedItem(message, formatTimestamp, onPick));
+        container.replaceChildren(...items);
+    } catch (error) {
+        onFailure(error);
+    }
+}
+
+function bindDismissEvents(popout, toggleButton, close) {
+    document.addEventListener('click', (clickEvent) => {
+        const isInside = popout.contains(clickEvent.target)
+            || toggleButton.contains(clickEvent.target);
+
+        if (! isInside) {
+            close();
+        }
+    });
+
+    document.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key === 'Escape') {
+            close();
+        }
+    });
+}
+
 export function initPinsPopout({ getPinsUrl, formatTimestamp, onSelect }) {
     const toggleButton = document.querySelector('[data-pins-toggle]');
     const popout = document.querySelector('[data-pins-popout]');
     const list = popout.querySelector('[data-pins-list]');
     const isOpen = () => ! popout.classList.contains('d-none');
-    const phoneSlot = () => document.querySelector('[data-phone-pins-slot]');
 
     const close = () => {
         popout.classList.add('d-none');
         toggleButton.setAttribute('aria-expanded', 'false');
-    };
-
-    const showLine = (container, text) => {
-        const line = document.createElement('p');
-        line.className = 'pins-popout-empty';
-        line.textContent = text;
-        container.replaceChildren(line);
     };
 
     const selectPinned = async (messageId) => {
@@ -61,49 +132,11 @@ export function initPinsPopout({ getPinsUrl, formatTimestamp, onSelect }) {
         onSelect(messageId);
     };
 
-    const buildPinnedItem = (message) => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'pins-popout-item';
-
-        const author = document.createElement('span');
-        author.className = 'pins-popout-author';
-        author.textContent = message.author.display_name;
-
-        const time = document.createElement('span');
-        time.className = 'chat-message-time';
-        time.textContent = formatTimestamp(message);
-
-        const content = document.createElement('span');
-        const attachmentNames = message.attachments.map((attachment) => attachment.original_name);
-        content.className = 'pins-popout-content';
-        content.textContent = message.content || attachmentNames.join(', ');
-
-        item.append(author, time, content);
-        item.addEventListener('click', () => {
-            selectPinned(message.id);
-        });
-
-        return item;
-    };
-
-    const loadInto = async (container) => {
-        const requestedUrl = getPinsUrl();
-
-        try {
-            const response = await window.axios.get(requestedUrl);
-            const { messages } = response.data;
-
-            if (requestedUrl !== getPinsUrl()) {
-                return;
-            }
-
-            if (messages.length === 0) {
-                showLine(container, t('pins.empty'));
-            } else {
-                container.replaceChildren(...messages.map(buildPinnedItem));
-            }
-        } catch (error) {
+    const loadOptions = {
+        getPinsUrl,
+        formatTimestamp,
+        onPick: selectPinned,
+        onFailure: (error) => {
             close();
             showErrorToast(error);
         }
@@ -113,11 +146,11 @@ export function initPinsPopout({ getPinsUrl, formatTimestamp, onSelect }) {
         const slot = phoneSlot();
 
         if (isOpen()) {
-            await loadInto(list);
+            await loadInto(list, loadOptions);
         }
 
         if (slot && isPinsScreenOpen()) {
-            await loadInto(slot);
+            await loadInto(slot, loadOptions);
         }
     };
 
@@ -130,6 +163,7 @@ export function initPinsPopout({ getPinsUrl, formatTimestamp, onSelect }) {
 
         if (isOpen()) {
             close();
+
             return;
         }
 
@@ -147,23 +181,10 @@ export function initPinsPopout({ getPinsUrl, formatTimestamp, onSelect }) {
         }
 
         showLine(slot, t('pins.loading'));
-        loadInto(slot);
+        loadInto(slot, loadOptions);
     });
 
-    document.addEventListener('click', (clickEvent) => {
-        const isInside = popout.contains(clickEvent.target)
-            || toggleButton.contains(clickEvent.target);
-
-        if (! isInside) {
-            close();
-        }
-    });
-
-    document.addEventListener('keydown', (keyEvent) => {
-        if (keyEvent.key === 'Escape') {
-            close();
-        }
-    });
+    bindDismissEvents(popout, toggleButton, close);
 
     return { close, refresh };
 }
