@@ -572,10 +572,18 @@
     border-top-color: transparent;
 }
 
+.friend-row > .btn,
+.friend-row > .btn > span:last-child {
+    min-width: 0;
+}
+
 .friend-name {
+    overflow: hidden;
     font-size: 1rem;
     font-weight: 600;
     color: var(--discord-text-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .friend-status {
@@ -1084,6 +1092,12 @@
         color: var(--discord-text-normal);
         font-size: 1rem;
         text-align: left;
+    }
+
+    .phone-sheet-item svg {
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
     }
 
     .phone-sheet-item:hover,

@@ -64,6 +64,7 @@ return [
         'save_profile' => 'Simpan Profil Server',
         'rename' => 'Ganti Nama',
         'delete' => 'Hapus',
+        'delete_channel_confirm' => 'Hapus #:channel beserta semua pesannya? Tindakan ini tidak dapat dibatalkan.',
         'delete_warning' => 'Menghapus :server secara permanen akan menghapus semua channel, pesan, dan undangan.',
         'delete_permanently' => 'Hapus Server Secara Permanen',
     ],

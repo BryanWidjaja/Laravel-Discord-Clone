@@ -786,3 +786,11 @@
         height: 22px;
     }
 }
+
+.chat-lightbox-image {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 3.5rem);
+    object-fit: contain;
+    cursor: zoom-out;
+}

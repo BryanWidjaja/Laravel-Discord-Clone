@@ -143,10 +143,6 @@ a:hover {
     color: var(--discord-text-critical) !important;
 }
 
-.surface-base {
-    background-color: var(--discord-bg);
-}
-
 .surface-secondary {
     background-color: var(--discord-bg-secondary);
 }
@@ -174,4 +170,18 @@ a:hover {
 .checkbox-list {
     max-height: 220px;
     overflow-y: auto;
+}
+
+.checkbox-list label > span {
+    min-width: 0;
+}
+
+.checkbox-list label .fw-semibold {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.checkbox-list .form-check-input {
+    flex-shrink: 0;
 }

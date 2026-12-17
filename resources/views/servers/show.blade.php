@@ -508,7 +508,7 @@
                                             <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('servers.settings_modal.rename') }}</button>
                                         </form>
                                         @if ($channels->count() > 1)
-                                            <form method="POST" action="{{ route('servers.channels.destroy', [$activeServer, $channelRow]) }}">
+                                            <form method="POST" action="{{ route('servers.channels.destroy', [$activeServer, $channelRow]) }}" onsubmit="return confirm(@js(__('servers.settings_modal.delete_channel_confirm', ['channel' => $channelRow->name])))">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-danger">{{ __('servers.settings_modal.delete') }}</button>

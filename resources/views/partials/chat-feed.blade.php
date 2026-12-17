@@ -107,7 +107,7 @@
 <div class="modal fade" id="imageLightboxModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content bg-transparent border-0 text-center">
-            <img src="" alt="{{ __('chat.preview_alt') }}" class="img-fluid rounded shadow-lg" data-lightbox-image>
+            <img src="" alt="{{ __('chat.preview_alt') }}" class="mx-auto rounded shadow-lg chat-lightbox-image" data-bs-dismiss="modal" data-lightbox-image>
         </div>
     </div>
 </div>

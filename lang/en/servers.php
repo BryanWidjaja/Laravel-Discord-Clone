@@ -64,6 +64,7 @@ return [
         'save_profile' => 'Save Server Profile',
         'rename' => 'Rename',
         'delete' => 'Delete',
+        'delete_channel_confirm' => 'Delete #:channel and all its messages? This cannot be undone.',
         'delete_warning' => 'Permanently deleting :server removes all channels, messages, and invites.',
         'delete_permanently' => 'Delete Server Permanently'
     ],
