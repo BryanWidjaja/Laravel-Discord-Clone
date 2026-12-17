@@ -59,6 +59,7 @@
         <div class="auth-strength-track mt-2">
             <div class="auth-strength-fill" data-strength-fill></div>
         </div>
+        <div class="auth-strength-label" data-strength-label>Password Strength: 0%</div>
         @error('password')
             <div class="auth-feedback">{{ $message }}</div>
         @enderror

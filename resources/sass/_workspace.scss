@@ -669,6 +669,22 @@
     color: var(--discord-text-brand);
 }
 
+@media (max-width: 767.98px) {
+    .friends-title,
+    .friends-divider {
+        display: none;
+    }
+
+    .friends-tabs {
+        gap: 2px;
+    }
+
+    .friends-tabs .nav-link {
+        padding-inline: 8px;
+        font-size: 0.875rem;
+    }
+}
+
 .friends-tab-badge {
     min-width: 16px;
     margin-left: 6px;
