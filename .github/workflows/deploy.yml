@@ -1,0 +1,75 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SSH_TARGET: webprogchat@ssh-webprogchat.alwaysdata.net
+  SSH_OPTIONS: -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build assets
+        env:
+          VITE_BROADCAST_DRIVER: pusher
+          VITE_PUSHER_APP_KEY: ${{ secrets.VITE_PUSHER_APP_KEY }}
+          VITE_PUSHER_APP_CLUSTER: ap1
+        run: |
+          npm ci
+          npm run build
+
+      - name: Pack release
+        run: |
+          tar -czf "$RUNNER_TEMP/release.tar.gz" \
+            --exclude=.git \
+            --exclude=.github \
+            --exclude=node_modules \
+            --exclude=vendor \
+            --exclude=.env \
+            --exclude=public/.htaccess \
+            --exclude=public/hot \
+            --exclude=public/storage \
+            --exclude='storage/app/public/*' \
+            --exclude='storage/logs/*' \
+            --exclude='storage/framework/cache/data/*' \
+            --exclude='storage/framework/sessions/*' \
+            --exclude='storage/framework/views/*' \
+            --exclude='bootstrap/cache/*.php' \
+            .
+
+      - name: Upload release
+        env:
+          SSHPASS: ${{ secrets.ALWAYSDATA_SSH_PASSWORD }}
+        run: |
+          sudo apt-get install -y -qq sshpass > /dev/null
+          sshpass -e scp $SSH_OPTIONS "$RUNNER_TEMP/release.tar.gz" "$SSH_TARGET:~/release.tar.gz"
+
+      - name: Install on server
+        env:
+          SSHPASS: ${{ secrets.ALWAYSDATA_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh $SSH_OPTIONS "$SSH_TARGET" bash -s <<'REMOTE'
+          set -euo pipefail
+          cd ~/chat
+          rm -rf public/build
+          tar -xzf ~/release.tar.gz -C ~/chat
+          rm -f ~/release.tar.gz
+          composer install --no-dev --optimize-autoloader --no-interaction
+          php artisan migrate --force
+          php artisan optimize
+          REMOTE
