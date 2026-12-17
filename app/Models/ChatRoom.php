@@ -34,11 +34,6 @@ class ChatRoom extends Model
         return $this->belongsTo(User::class, 'creator_id');
     }
 
-    public function participantLinks(): HasMany
-    {
-        return $this->hasMany(ChatRoomParticipant::class);
-    }
-
     public function participants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'chat_room_participants')

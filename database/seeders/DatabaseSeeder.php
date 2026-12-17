@@ -23,7 +23,55 @@ use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    private const GENERAL_CHANNEL_NAME = 'general';
+
     public function run(): void
+    {
+        $demoUsers = $this->createDemoUsers();
+        $bryan = $demoUsers['bryan'];
+        $tester = $demoUsers['tester'];
+
+        $this->createFriendship($bryan, $tester);
+        $this->createDirectRoom($bryan, $tester);
+
+        $serverDefinitions = [
+            [
+                'owner' => $bryan,
+                'name' => 'Pixel Raiders Arena',
+                'description' => 'Competitive indie gaming, strategy discussions, '
+                    . 'and nightly tournaments.',
+                'category' => ServerCategory::Gaming,
+                'channels' => ['general', 'matchmaking', 'clips'],
+                'invite_code' => 'PIXELRAIDERS',
+                'members' => [$tester],
+            ],
+            [
+                'owner' => $tester,
+                'name' => 'Lo-Fi Beats Studio',
+                'description' => 'Share playlists, chill beats, and music production tips.',
+                'category' => ServerCategory::Music,
+                'channels' => ['general', 'song-requests', 'vinyl-talk'],
+                'invite_code' => 'LOFIBEATS',
+                'members' => [$bryan],
+            ],
+            [
+                'owner' => $bryan,
+                'name' => 'WebProg Study Hall',
+                'description' => 'Laravel 11, Bootstrap 5, MySQL, and WebSocket '
+                    . 'study group for students.',
+                'category' => ServerCategory::Education,
+                'channels' => ['general', 'laravel-help', 'resources'],
+                'invite_code' => 'WEBPROGSTUDY',
+                'members' => [$tester],
+            ],
+        ];
+
+        foreach ($serverDefinitions as $definition) {
+            $this->createServer($definition);
+        }
+    }
+
+    private function createDemoUsers(): array
     {
         $demoProfiles = [
             [
@@ -61,22 +109,27 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        $bryan = $demoUsers['bryan'];
-        $tester = $demoUsers['tester'];
+        return $demoUsers;
+    }
 
-        [$lowId, $highId] = Friendship::orderedPair($bryan->id, $tester->id);
+    private function createFriendship(User $requester, User $friend): void
+    {
+        [$lowId, $highId] = Friendship::orderedPair($requester->id, $friend->id);
 
         Friendship::create([
             'user_one_id' => $lowId,
             'user_two_id' => $highId,
-            'requester_id' => $bryan->id,
-            'status' => FriendshipStatus::Accepted
+            'requester_id' => $requester->id,
+            'status' => FriendshipStatus::Accepted,
         ]);
+    }
 
+    private function createDirectRoom(User $bryan, User $tester): void
+    {
         $directRoom = ChatRoom::create([
             'type' => ChatRoomType::Dm,
             'dm_key' => ChatRoom::buildDmKey($bryan->id, $tester->id),
-            'creator_id' => $bryan->id
+            'creator_id' => $bryan->id,
         ]);
 
         ChatRoomParticipant::create(['chat_room_id' => $directRoom->id, 'user_id' => $bryan->id]);
@@ -88,7 +141,7 @@ class DatabaseSeeder extends Seeder
             'content' => 'Hey Tester, how is the new project coming along?',
             'message_type' => MessageType::Text,
             'created_at' => now()->subMinutes(45),
-            'updated_at' => now()->subMinutes(45)
+            'updated_at' => now()->subMinutes(45),
         ]);
 
         Message::create([
@@ -97,133 +150,109 @@ class DatabaseSeeder extends Seeder
             'content' => 'Going great! Just pushed the latest real-time chat updates.',
             'message_type' => MessageType::Text,
             'created_at' => now()->subMinutes(40),
-            'updated_at' => now()->subMinutes(40)
+            'updated_at' => now()->subMinutes(40),
+        ]);
+    }
+
+    private function createServer(array $definition): void
+    {
+        $server = Server::create([
+            'owner_id' => $definition['owner']->id,
+            'name' => $definition['name'],
+            'description' => $definition['description'],
+            'category' => $definition['category'],
         ]);
 
-        $serverDefinitions = [
-            [
-                'owner' => $bryan,
-                'name' => 'Pixel Raiders Arena',
-                'description' => 'Competitive indie gaming, strategy discussions, '
-                    . 'and nightly tournaments.',
-                'category' => ServerCategory::Gaming,
-                'channels' => ['general', 'matchmaking', 'clips'],
-                'invite_code' => 'PIXELRAIDERS',
-                'members' => [$tester]
-            ],
-            [
-                'owner' => $tester,
-                'name' => 'Lo-Fi Beats Studio',
-                'description' => 'Share playlists, chill beats, and music production tips.',
-                'category' => ServerCategory::Music,
-                'channels' => ['general', 'song-requests', 'vinyl-talk'],
-                'invite_code' => 'LOFIBEATS',
-                'members' => [$bryan]
-            ],
-            [
-                'owner' => $bryan,
-                'name' => 'WebProg Study Hall',
-                'description' => 'Laravel 11, Bootstrap 5, MySQL, and WebSocket '
-                    . 'study group for students.',
-                'category' => ServerCategory::Education,
-                'channels' => ['general', 'laravel-help', 'resources'],
-                'invite_code' => 'WEBPROGSTUDY',
-                'members' => [$tester]
-            ]
-        ];
+        ServerMember::create([
+            'server_id' => $server->id,
+            'user_id' => $definition['owner']->id,
+        ]);
 
-        foreach ($serverDefinitions as $definition) {
-            $server = Server::create([
-                'owner_id' => $definition['owner']->id,
-                'name' => $definition['name'],
-                'description' => $definition['description'],
-                'category' => $definition['category']
-            ]);
-
+        foreach ($definition['members'] as $member) {
             ServerMember::create([
                 'server_id' => $server->id,
-                'user_id' => $definition['owner']->id
+                'user_id' => $member->id,
             ]);
+        }
 
-            foreach ($definition['members'] as $member) {
-                ServerMember::create([
-                    'server_id' => $server->id,
-                    'user_id' => $member->id
-                ]);
-            }
+        ServerInvite::create([
+            'server_id' => $server->id,
+            'inviter_id' => $definition['owner']->id,
+            'code' => $definition['invite_code'],
+            'expires_at' => null,
+        ]);
 
-            ServerInvite::create([
+        $generalChannel = null;
+
+        foreach ($definition['channels'] as $channelName) {
+            $channel = Channel::create([
                 'server_id' => $server->id,
-                'inviter_id' => $definition['owner']->id,
-                'code' => $definition['invite_code'],
-                'expires_at' => null
+                'name' => $channelName,
             ]);
 
-            $generalChannel = null;
-
-            foreach ($definition['channels'] as $channelName) {
-                $channel = Channel::create([
-                    'server_id' => $server->id,
-                    'name' => $channelName
-                ]);
-
-                if ($channelName === 'general') {
-                    $generalChannel = $channel;
-                }
-            }
-
-            if ($generalChannel !== null) {
-                $firstMessage = Message::create([
-                    'user_id' => $definition['owner']->id,
-                    'channel_id' => $generalChannel->id,
-                    'content' => 'Welcome to ' . $server->name
-                        . '! Feel free to say hi in #general.',
-                    'message_type' => MessageType::Text,
-                    'created_at' => now()->subHours(4),
-                    'updated_at' => now()->subHours(4)
-                ]);
-
-                $secondMessage = Message::create([
-                    'user_id' => $definition['owner']->id,
-                    'channel_id' => $generalChannel->id,
-                    'content' => 'Remember to check out the other channels '
-                        . 'and invite your friends.',
-                    'message_type' => MessageType::Text,
-                    'created_at' => now()->subHours(3)->subMinutes(45),
-                    'updated_at' => now()->subHours(3)->subMinutes(45)
-                ]);
-
-                $firstMember = $definition['members'][0];
-
-                $replyMessage = Message::create([
-                    'user_id' => $firstMember->id,
-                    'channel_id' => $generalChannel->id,
-                    'reply_to_message_id' => $firstMessage->id,
-                    'content' => 'Glad to be here @' . $definition['owner']->username
-                        . '! Everything looks super clean.',
-                    'message_type' => MessageType::Text,
-                    'created_at' => now()->subMinutes(25),
-                    'updated_at' => now()->subMinutes(25)
-                ]);
-
-                MessageReaction::create([
-                    'message_id' => $firstMessage->id,
-                    'user_id' => $firstMember->id,
-                    'emoji' => "\u{1F525}"
-                ]);
-
-                MessageReaction::create([
-                    'message_id' => $secondMessage->id,
-                    'user_id' => $firstMember->id,
-                    'emoji' => "\u{1F44D}"
-                ]);
-
-                MessageReaction::create([
-                    'message_id' => $replyMessage->id,
-                    'user_id' => $definition['owner']->id,
-                    'emoji' => "\u{2764}\u{FE0F}"
-                ]);
+            if ($channelName === self::GENERAL_CHANNEL_NAME) {
+                $generalChannel = $channel;
             }
         }
+
+        if ($generalChannel !== null) {
+            $this->createWelcomeConversation($server, $generalChannel, $definition);
+        }
+    }
+
+    private function createWelcomeConversation(
+        Server $server,
+        Channel $generalChannel,
+        array $definition
+    ): void {
+        $owner = $definition['owner'];
+        $firstMember = $definition['members'][0];
+
+        $firstMessage = Message::create([
+            'user_id' => $owner->id,
+            'channel_id' => $generalChannel->id,
+            'content' => 'Welcome to ' . $server->name . '! Feel free to say hi in #general.',
+            'message_type' => MessageType::Text,
+            'created_at' => now()->subHours(4),
+            'updated_at' => now()->subHours(4),
+        ]);
+
+        $secondMessage = Message::create([
+            'user_id' => $owner->id,
+            'channel_id' => $generalChannel->id,
+            'content' => 'Remember to check out the other channels and invite your friends.',
+            'message_type' => MessageType::Text,
+            'created_at' => now()->subHours(3)->subMinutes(45),
+            'updated_at' => now()->subHours(3)->subMinutes(45),
+        ]);
+
+        $replyMessage = Message::create([
+            'user_id' => $firstMember->id,
+            'channel_id' => $generalChannel->id,
+            'reply_to_message_id' => $firstMessage->id,
+            'content' => 'Glad to be here @' . $owner->username
+                . '! Everything looks super clean.',
+            'message_type' => MessageType::Text,
+            'created_at' => now()->subMinutes(25),
+            'updated_at' => now()->subMinutes(25),
+        ]);
+
+        MessageReaction::create([
+            'message_id' => $firstMessage->id,
+            'user_id' => $firstMember->id,
+            'emoji' => "\u{1F525}",
+        ]);
+
+        MessageReaction::create([
+            'message_id' => $secondMessage->id,
+            'user_id' => $firstMember->id,
+            'emoji' => "\u{1F44D}",
+        ]);
+
+        MessageReaction::create([
+            'message_id' => $replyMessage->id,
+            'user_id' => $owner->id,
+            'emoji' => "\u{2764}\u{FE0F}",
+        ]);
     }
 }

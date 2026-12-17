@@ -21,6 +21,8 @@ use Illuminate\View\View;
 
 class ServerController extends Controller
 {
+    private const SEARCH_RESULT_LIMIT = 25;
+
     public function __construct(
         private readonly ServerService $serverService,
         private readonly RealtimeBroadcaster $realtimeBroadcaster
@@ -204,7 +206,7 @@ class ServerController extends Controller
             ->whereIn('channel_id', $channelIds)
             ->where('content', 'like', '%' . addcslashes($queryText, '\\%_') . '%')
             ->latest('id')
-            ->limit(25)
+            ->limit(self::SEARCH_RESULT_LIMIT)
             ->get();
 
         $results = $messages->map(function (Message $message) use ($server) {

@@ -6,6 +6,7 @@ use App\Enums\ChatRoomType;
 use App\Events\ChatRoomsChanged;
 use App\Models\ChatRoom;
 use App\Models\ChatRoomParticipant;
+use App\Models\User;
 use App\Services\FileCleanupService;
 use App\Services\FriendService;
 use App\Services\RealtimeBroadcaster;
@@ -37,91 +38,18 @@ class ChatRoomController extends Controller
         ]);
 
         $currentUser = $request->user();
-        $acceptedFriendIds = $this->friendService->acceptedFriendsFor($currentUser)
-            ->pluck('id')
-            ->map(function ($identifier) {
-                return (int) $identifier;
-            })
-            ->all();
-
-        $selectedIds = array_map('intval', $validated['friend_ids']);
-        $selectedFriendIds = array_values(array_unique($selectedIds));
-        $validFriendIds = array_values(array_intersect($selectedFriendIds, $acceptedFriendIds));
+        $validFriendIds = $this->selectedAcceptedFriendIds($currentUser, $validated['friend_ids']);
 
         if (count($validFriendIds) === 0) {
             return back()->withErrors([
-                'friend_ids' => __('workspace.dm.select_friend_error')
+                'friend_ids' => __('workspace.dm.select_friend_error'),
             ]);
         }
 
         if (count($validFriendIds) === 1) {
-            $targetFriendId = $validFriendIds[0];
-            $dmKey = ChatRoom::buildDmKey($currentUser->id, $targetFriendId);
-
-            $chatRoom = DB::transaction(function () use ($currentUser, $targetFriendId, $dmKey) {
-                $existingRoom = ChatRoom::query()->where('dm_key', $dmKey)->first();
-
-                if ($existingRoom !== null) {
-                    return $existingRoom;
-                }
-
-                $createdRoom = ChatRoom::create([
-                    'type' => ChatRoomType::Dm,
-                    'dm_key' => $dmKey,
-                    'creator_id' => $currentUser->id
-                ]);
-
-                ChatRoomParticipant::create([
-                    'chat_room_id' => $createdRoom->id,
-                    'user_id' => $currentUser->id
-                ]);
-
-                ChatRoomParticipant::create([
-                    'chat_room_id' => $createdRoom->id,
-                    'user_id' => $targetFriendId
-                ]);
-
-                return $createdRoom;
-            });
+            $chatRoom = $this->findOrCreateDirectRoom($currentUser, $validFriendIds[0]);
         } else {
-            $groupName = trim((string) ($validated['name'] ?? ''));
-
-            if ($groupName === '') {
-                $groupName = __('workspace.dm.default_group_name', [
-                    'name' => $currentUser->effectiveDisplayName()
-                ]);
-            }
-
-            $imagePath = $this->serverService->storeBase64Image(
-                $validated['cropped_image'] ?? null,
-                'group-icons'
-            );
-
-            $chatRoom = DB::transaction(function () use (
-                $currentUser,
-                $validFriendIds,
-                $groupName,
-                $imagePath
-            ) {
-                $createdRoom = ChatRoom::create([
-                    'type' => ChatRoomType::Group,
-                    'name' => $groupName,
-                    'image_path' => $imagePath,
-                    'creator_id' => $currentUser->id
-                ]);
-
-                $allParticipantIds = array_merge([$currentUser->id], $validFriendIds);
-                $participantIds = array_values(array_unique($allParticipantIds));
-
-                foreach ($participantIds as $participantId) {
-                    ChatRoomParticipant::create([
-                        'chat_room_id' => $createdRoom->id,
-                        'user_id' => $participantId
-                    ]);
-                }
-
-                return $createdRoom;
-            });
+            $chatRoom = $this->createGroupRoom($currentUser, $validFriendIds, $validated);
         }
 
         $this->notifyParticipants($chatRoom, $currentUser->id);
@@ -134,6 +62,92 @@ class ChatRoomController extends Controller
         }
 
         return redirect()->route('chat-rooms.show', $chatRoom);
+    }
+
+    private function selectedAcceptedFriendIds(User $currentUser, array $requestedIds): array
+    {
+        $acceptedFriendIds = $this->friendService->acceptedFriendsFor($currentUser)
+            ->pluck('id')
+            ->map(function ($identifier) {
+                return (int) $identifier;
+            })
+            ->all();
+
+        $selectedIds = array_map('intval', $requestedIds);
+        $selectedFriendIds = array_values(array_unique($selectedIds));
+
+        return array_values(array_intersect($selectedFriendIds, $acceptedFriendIds));
+    }
+
+    private function findOrCreateDirectRoom(User $currentUser, int $targetFriendId): ChatRoom
+    {
+        $dmKey = ChatRoom::buildDmKey($currentUser->id, $targetFriendId);
+
+        return DB::transaction(function () use ($currentUser, $targetFriendId, $dmKey) {
+            $existingRoom = ChatRoom::query()->where('dm_key', $dmKey)->first();
+
+            if ($existingRoom !== null) {
+                return $existingRoom;
+            }
+
+            $createdRoom = ChatRoom::create([
+                'type' => ChatRoomType::Dm,
+                'dm_key' => $dmKey,
+                'creator_id' => $currentUser->id,
+            ]);
+
+            ChatRoomParticipant::create([
+                'chat_room_id' => $createdRoom->id,
+                'user_id' => $currentUser->id,
+            ]);
+
+            ChatRoomParticipant::create([
+                'chat_room_id' => $createdRoom->id,
+                'user_id' => $targetFriendId,
+            ]);
+
+            return $createdRoom;
+        });
+    }
+
+    private function createGroupRoom(
+        User $currentUser,
+        array $friendIds,
+        array $validated
+    ): ChatRoom {
+        $groupName = trim((string) ($validated['name'] ?? ''));
+
+        if ($groupName === '') {
+            $groupName = __('workspace.dm.default_group_name', [
+                'name' => $currentUser->effectiveDisplayName(),
+            ]);
+        }
+
+        $imagePath = $this->serverService->storeBase64Image(
+            $validated['cropped_image'] ?? null,
+            'group-icons'
+        );
+
+        return DB::transaction(function () use ($currentUser, $friendIds, $groupName, $imagePath) {
+            $createdRoom = ChatRoom::create([
+                'type' => ChatRoomType::Group,
+                'name' => $groupName,
+                'image_path' => $imagePath,
+                'creator_id' => $currentUser->id,
+            ]);
+
+            $allParticipantIds = array_merge([$currentUser->id], $friendIds);
+            $participantIds = array_values(array_unique($allParticipantIds));
+
+            foreach ($participantIds as $participantId) {
+                ChatRoomParticipant::create([
+                    'chat_room_id' => $createdRoom->id,
+                    'user_id' => $participantId,
+                ]);
+            }
+
+            return $createdRoom;
+        });
     }
 
     public function show(Request $request, ChatRoom $chatRoom): View

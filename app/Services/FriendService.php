@@ -15,7 +15,7 @@ class FriendService
     {
     }
 
-    public function categorizedFor(User $currentUser, string $searchQuery = ''): array
+    public function categorizedFor(User $currentUser): array
     {
         $friendships = Friendship::query()
             ->with(['userOne', 'userTwo', 'requester'])
@@ -26,7 +26,6 @@ class FriendService
             ->latest('updated_at')
             ->get();
 
-        $normalizedSearch = strtolower(trim($searchQuery));
         $onlineFriends = collect();
         $allFriends = collect();
         $incomingRequests = collect();
@@ -34,20 +33,6 @@ class FriendService
 
         foreach ($friendships as $friendship) {
             $otherUser = $friendship->otherUserFor($currentUser);
-
-            if ($normalizedSearch !== '') {
-                $searchableNames = [
-                    $otherUser->username,
-                    $otherUser->effectiveDisplayName(),
-                    $otherUser->handle()
-                ];
-                $haystack = strtolower(implode(' ', $searchableNames));
-
-                if (! str_contains($haystack, $normalizedSearch)) {
-                    continue;
-                }
-            }
-
             $item = [
                 'friendship_id' => $friendship->id,
                 'status' => $friendship->status->value,
@@ -60,12 +45,10 @@ class FriendService
                 if ($otherUser->presence_status->isActive()) {
                     $onlineFriends->push($item);
                 }
+            } elseif ((int) $friendship->requester_id === (int) $currentUser->id) {
+                $outgoingRequests->push($item);
             } else {
-                if ((int) $friendship->requester_id === (int) $currentUser->id) {
-                    $outgoingRequests->push($item);
-                } else {
-                    $incomingRequests->push($item);
-                }
+                $incomingRequests->push($item);
             }
         }
 
@@ -122,39 +105,11 @@ class FriendService
 
     public function sendRequestByHandle(User $sender, string $handle): Friendship
     {
-        $trimmedHandle = trim($handle);
-
-        if (! str_contains($trimmedHandle, '#')) {
-            throw ValidationException::withMessages([
-                'handle' => __('workspace.friends.errors.invalid_handle_example')
-            ]);
-        }
-
-        $parts = explode('#', $trimmedHandle);
-
-        if (count($parts) !== 2) {
-            throw ValidationException::withMessages([
-                'handle' => __('workspace.friends.errors.invalid_handle')
-            ]);
-        }
-
-        $targetUsername = trim($parts[0]);
-        $targetDiscriminator = trim($parts[1]);
-
-        $targetUser = User::query()
-            ->where('username', $targetUsername)
-            ->where('discriminator', $targetDiscriminator)
-            ->first();
-
-        if ($targetUser === null) {
-            throw ValidationException::withMessages([
-                'handle' => __('workspace.friends.errors.user_not_found')
-            ]);
-        }
+        $targetUser = $this->findUserByHandle($handle);
 
         if ((int) $targetUser->id === (int) $sender->id) {
             throw ValidationException::withMessages([
-                'handle' => __('workspace.friends.errors.cannot_add_self')
+                'handle' => __('workspace.friends.errors.cannot_add_self'),
             ]);
         }
 
@@ -166,19 +121,7 @@ class FriendService
             ->first();
 
         if ($existing !== null) {
-            if ($existing->status === FriendshipStatus::Accepted) {
-                throw ValidationException::withMessages([
-                    'handle' => __('workspace.friends.errors.already_friends', [
-                        'handle' => $targetUser->handle()
-                    ])
-                ]);
-            }
-
-            throw ValidationException::withMessages([
-                'handle' => __('workspace.friends.errors.already_pending', [
-                    'handle' => $targetUser->handle()
-                ])
-            ]);
+            $this->rejectExistingFriendship($existing, $targetUser);
         }
 
         $friendship = Friendship::create([
@@ -196,6 +139,49 @@ class FriendService
         ]));
 
         return $friendship;
+    }
+
+    private function findUserByHandle(string $handle): User
+    {
+        $trimmedHandle = trim($handle);
+
+        if (! str_contains($trimmedHandle, '#')) {
+            throw ValidationException::withMessages([
+                'handle' => __('workspace.friends.errors.invalid_handle_example'),
+            ]);
+        }
+
+        $parts = explode('#', $trimmedHandle);
+
+        if (count($parts) !== 2) {
+            throw ValidationException::withMessages([
+                'handle' => __('workspace.friends.errors.invalid_handle'),
+            ]);
+        }
+
+        $targetUser = User::query()
+            ->where('username', trim($parts[0]))
+            ->where('discriminator', trim($parts[1]))
+            ->first();
+
+        if ($targetUser === null) {
+            throw ValidationException::withMessages([
+                'handle' => __('workspace.friends.errors.user_not_found'),
+            ]);
+        }
+
+        return $targetUser;
+    }
+
+    private function rejectExistingFriendship(Friendship $existing, User $targetUser): never
+    {
+        $messageKey = $existing->status === FriendshipStatus::Accepted
+            ? 'workspace.friends.errors.already_friends'
+            : 'workspace.friends.errors.already_pending';
+
+        throw ValidationException::withMessages([
+            'handle' => __($messageKey, ['handle' => $targetUser->handle()]),
+        ]);
     }
 
     public function acceptRequest(User $currentUser, Friendship $friendship): Friendship

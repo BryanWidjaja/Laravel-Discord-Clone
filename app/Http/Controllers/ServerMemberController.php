@@ -29,7 +29,7 @@ class ServerMemberController extends Controller
 
         $search = strtolower(trim((string) $request->query('q', '')));
 
-        $members = $server->members()
+        $entries = $server->members()
             ->with(['user', 'roles'])
             ->get()
             ->map(function (ServerMember $member) {
@@ -41,22 +41,20 @@ class ServerMemberController extends Controller
                     'handle' => $member->user->handle(),
                     'display_name' => $member->user->effectiveDisplayName(),
                     'avatar_url' => $member->user->avatarUrl(),
-                    'presence_status' => $member->user->presence_status->value
+                    'presence_status' => $member->user->presence_status->value,
                 ];
-            })
-            ->filter(function (array $entry) use ($search) {
-                if ($search !== '') {
-                    $searchableNames = [
-                        $entry['username'],
-                        $entry['display_name'],
-                        $entry['handle']
-                    ];
-                    $haystack = strtolower(implode(' ', $searchableNames));
+            });
 
-                    return str_contains($haystack, $search);
+        $members = $entries
+            ->filter(function (array $entry) use ($search) {
+                if ($search === '') {
+                    return true;
                 }
 
-                return true;
+                $searchableNames = [$entry['username'], $entry['display_name'], $entry['handle']];
+                $haystack = strtolower(implode(' ', $searchableNames));
+
+                return str_contains($haystack, $search);
             })
             ->values();
 
@@ -112,9 +110,12 @@ class ServerMemberController extends Controller
             abort(403, __('servers.messages.use_leave_server'));
         }
 
+        $actor = $request->user();
+        $isOutranked = ! $server->isOwnedBy($actor)
+            && $member->highestRolePosition() >= $server->highestRolePositionFor($actor);
+
         abort_if(
-            ! $server->isOwnedBy($request->user())
-                && $member->highestRolePosition() >= $server->highestRolePositionFor($request->user()),
+            $isOutranked,
             403,
             __('servers.messages.cannot_kick_higher')
         );

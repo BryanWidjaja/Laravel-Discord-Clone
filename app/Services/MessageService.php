@@ -27,6 +27,10 @@ class MessageService
 {
     private const MAX_PAGE_LIMIT = 50;
 
+    private const REPLY_PREVIEW_LIMIT = 90;
+
+    private const MENTION_SNIPPET_LIMIT = 80;
+
     private const MESSAGE_RELATIONS = [
         'user:id,username,discriminator,display_name,avatar_path',
         'replyTo.user:id,username,display_name',
@@ -55,40 +59,61 @@ class MessageService
         } else {
             $columnName = 'chat_room_id';
         }
+
         if ($aroundId !== null && $aroundId > 0) {
-            $halfLimit = (int) floor($safeLimit / 2);
-
-            $beforeMessages = Message::query()
-                ->with(self::MESSAGE_RELATIONS)
-                ->where($columnName, $targetId)
-                ->where('id', '<=', $aroundId)
-                ->orderByDesc('id')
-                ->limit($halfLimit + 2)
-                ->get();
-
-            $hasMoreBefore = $beforeMessages->count() > ($halfLimit + 1);
-            $beforeSlice = $beforeMessages->take($halfLimit + 1)->reverse()->values();
-
-            $afterMessages = Message::query()
-                ->with(self::MESSAGE_RELATIONS)
-                ->where($columnName, $targetId)
-                ->where('id', '>', $aroundId)
-                ->orderBy('id')
-                ->limit($halfLimit + 1)
-                ->get();
-
-            $hasMoreAfter = $afterMessages->count() > $halfLimit;
-            $afterSlice = $afterMessages->take($halfLimit)->values();
-
-            $combined = $beforeSlice->concat($afterSlice)->values();
-
-            return [
-                'messages' => $this->formatCollection($combined, $viewer),
-                'has_more_before' => $hasMoreBefore,
-                'has_more_after' => $hasMoreAfter
-            ];
+            return $this->fetchAroundPage($columnName, $targetId, $viewer, $safeLimit, $aroundId);
         }
 
+        return $this->fetchBeforePage($columnName, $targetId, $viewer, $safeLimit, $beforeId);
+    }
+
+    private function fetchAroundPage(
+        string $columnName,
+        int $targetId,
+        User $viewer,
+        int $safeLimit,
+        int $aroundId
+    ): array {
+        $halfLimit = (int) floor($safeLimit / 2);
+
+        $beforeMessages = Message::query()
+            ->with(self::MESSAGE_RELATIONS)
+            ->where($columnName, $targetId)
+            ->where('id', '<=', $aroundId)
+            ->orderByDesc('id')
+            ->limit($halfLimit + 2)
+            ->get();
+
+        $hasMoreBefore = $beforeMessages->count() > ($halfLimit + 1);
+        $beforeSlice = $beforeMessages->take($halfLimit + 1)->reverse()->values();
+
+        $afterMessages = Message::query()
+            ->with(self::MESSAGE_RELATIONS)
+            ->where($columnName, $targetId)
+            ->where('id', '>', $aroundId)
+            ->orderBy('id')
+            ->limit($halfLimit + 1)
+            ->get();
+
+        $hasMoreAfter = $afterMessages->count() > $halfLimit;
+        $afterSlice = $afterMessages->take($halfLimit)->values();
+
+        $combined = $beforeSlice->concat($afterSlice)->values();
+
+        return [
+            'messages' => $this->formatCollection($combined, $viewer),
+            'has_more_before' => $hasMoreBefore,
+            'has_more_after' => $hasMoreAfter,
+        ];
+    }
+
+    private function fetchBeforePage(
+        string $columnName,
+        int $targetId,
+        User $viewer,
+        int $safeLimit,
+        ?int $beforeId
+    ): array {
         $query = Message::query()
             ->with(self::MESSAGE_RELATIONS)
             ->where($columnName, $targetId)
@@ -105,7 +130,7 @@ class MessageService
         return [
             'messages' => $this->formatCollection($ordered, $viewer),
             'has_more_before' => $hasMoreBefore,
-            'has_more_after' => false
+            'has_more_after' => false,
         ];
     }
 
@@ -267,16 +292,7 @@ class MessageService
 
     public function formatMessage(Message $message, User $viewer): array
     {
-        $replyPayload = null;
-
-        if ($message->replyTo !== null) {
-            $replyAuthorName = $message->replyTo->user?->effectiveDisplayName();
-            $replyPayload = [
-                'id' => $message->replyTo->id,
-                'author_name' => $replyAuthorName ?? User::DELETED_DISPLAY_NAME,
-                'content' => Str::limit((string) $message->replyTo->content, 90)
-            ];
-        }
+        $replyPayload = $this->formatReply($message);
 
         $attachments = $message->attachments->map(function (MessageAttachment $attachment) {
             return [
@@ -306,6 +322,21 @@ class MessageService
             'attachments' => $attachments,
             'reactions' => $this->aggregateReactions($message->reactions, $viewer->id),
             'author' => $this->formatAuthor($message->user)
+        ];
+    }
+
+    private function formatReply(Message $message): ?array
+    {
+        if ($message->replyTo === null) {
+            return null;
+        }
+
+        $replyAuthorName = $message->replyTo->user?->effectiveDisplayName();
+
+        return [
+            'id' => $message->replyTo->id,
+            'author_name' => $replyAuthorName ?? User::DELETED_DISPLAY_NAME,
+            'content' => Str::limit((string) $message->replyTo->content, self::REPLY_PREVIEW_LIMIT),
         ];
     }
 
@@ -366,28 +397,9 @@ class MessageService
             ]);
 
             foreach ($uploadedFiles as $uploadedFile) {
-                if (! $uploadedFile instanceof UploadedFile) {
-                    continue;
+                if ($uploadedFile instanceof UploadedFile) {
+                    $this->storeAttachment($message, $uploadedFile);
                 }
-
-                $extension = $uploadedFile->extension();
-                $filename = Str::uuid()->toString();
-
-                if ($extension !== '') {
-                    $filename .= '.' . $extension;
-                }
-
-                $storedPath = $uploadedFile->storeAs('attachments', $filename, 'public');
-                $mimeType = (string) ($uploadedFile->getMimeType() ?? 'application/octet-stream');
-
-                MessageAttachment::create([
-                    'message_id' => $message->id,
-                    'file_path' => $storedPath,
-                    'original_name' => $uploadedFile->getClientOriginalName(),
-                    'mime_type' => $mimeType,
-                    'size_bytes' => (int) $uploadedFile->getSize(),
-                    'attachment_kind' => $this->classifyAttachmentKind($mimeType)
-                ]);
             }
 
             $message->load(self::MESSAGE_RELATIONS);
@@ -398,6 +410,28 @@ class MessageService
 
             return $message;
         });
+    }
+
+    private function storeAttachment(Message $message, UploadedFile $uploadedFile): void
+    {
+        $extension = $uploadedFile->extension();
+        $filename = Str::uuid()->toString();
+
+        if ($extension !== '') {
+            $filename .= '.' . $extension;
+        }
+
+        $storedPath = $uploadedFile->storeAs('attachments', $filename, 'public');
+        $mimeType = (string) ($uploadedFile->getMimeType() ?? 'application/octet-stream');
+
+        MessageAttachment::create([
+            'message_id' => $message->id,
+            'file_path' => $storedPath,
+            'original_name' => $uploadedFile->getClientOriginalName(),
+            'mime_type' => $mimeType,
+            'size_bytes' => (int) $uploadedFile->getSize(),
+            'attachment_kind' => $this->classifyAttachmentKind($mimeType),
+        ]);
     }
 
     private function saveMentions(Message $message): void
@@ -490,7 +524,7 @@ class MessageService
             $this->realtimeBroadcaster->send(new MentionReceived($recipientId, [
                 'message_id' => $message->id,
                 'sender_name' => $message->user->effectiveDisplayName(),
-                'snippet' => Str::limit($message->content, 80),
+                'snippet' => Str::limit($message->content, self::MENTION_SNIPPET_LIMIT),
                 'jump_url' => $jumpUrl
             ]));
         }

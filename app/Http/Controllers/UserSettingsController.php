@@ -85,50 +85,56 @@ class UserSettingsController extends Controller
             'bio' => $trimmedBio
         ];
 
-        if ($newUsername !== $user->username) {
-            $collision = User::query()
-                ->where('username', $newUsername)
-                ->where('discriminator', $user->discriminator)
-                ->where('id', '!=', $user->id)
-                ->exists();
-
-            if ($collision) {
-                $discriminator = $this->discriminatorService->generateUniqueFor($newUsername);
-                $payload['discriminator'] = $discriminator;
-            }
+        if ($newUsername !== $user->username && $this->hasUsernameCollision($user, $newUsername)) {
+            $discriminator = $this->discriminatorService->generateUniqueFor($newUsername);
+            $payload['discriminator'] = $discriminator;
         }
 
-        if ($request->boolean('remove_avatar')) {
-            $payload['avatar_path'] = null;
-        } elseif (! empty($validated['cropped_avatar'])) {
-            $storedAvatar = $this->serverService->storeBase64Image(
-                $validated['cropped_avatar'],
-                'avatars'
-            );
-
-            if ($storedAvatar !== null) {
-                $payload['avatar_path'] = $storedAvatar;
-            }
-        }
-
-        if ($request->boolean('remove_banner')) {
-            $payload['banner_path'] = null;
-        } elseif (! empty($validated['cropped_banner'])) {
-            $storedBanner = $this->serverService->storeBase64Image(
-                $validated['cropped_banner'],
-                'banners'
-            );
-
-            if ($storedBanner !== null) {
-                $payload['banner_path'] = $storedBanner;
-            }
-        }
+        $payload += $this->imagePayload($request, $validated, 'avatar', 'avatars');
+        $payload += $this->imagePayload($request, $validated, 'banner', 'banners');
 
         $replacedImagePaths = $this->fileCleanupService->replacedImagePaths($user, $payload);
         $user->update($payload);
         $this->fileCleanupService->deleteStoredImages($replacedImagePaths);
 
         return back()->with('status', __('settings.profile.updated'));
+    }
+
+    private function hasUsernameCollision(User $user, string $newUsername): bool
+    {
+        return User::query()
+            ->where('username', $newUsername)
+            ->where('discriminator', $user->discriminator)
+            ->where('id', '!=', $user->id)
+            ->exists();
+    }
+
+    private function imagePayload(
+        Request $request,
+        array $validated,
+        string $field,
+        string $directory
+    ): array {
+        $pathColumn = $field . '_path';
+
+        if ($request->boolean('remove_' . $field)) {
+            return [$pathColumn => null];
+        }
+
+        if (empty($validated['cropped_' . $field])) {
+            return [];
+        }
+
+        $storedPath = $this->serverService->storeBase64Image(
+            $validated['cropped_' . $field],
+            $directory
+        );
+
+        if ($storedPath === null) {
+            return [];
+        }
+
+        return [$pathColumn => $storedPath];
     }
 
     public function verifySecurity(Request $request): JsonResponse|RedirectResponse

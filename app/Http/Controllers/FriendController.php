@@ -14,39 +14,6 @@ class FriendController extends Controller
     {
     }
 
-    public function index(Request $request): JsonResponse
-    {
-        $searchQuery = (string) $request->query('search', '');
-        $categorized = $this->friendService->categorizedFor($request->user(), $searchQuery);
-
-        $formatList = function ($items) {
-            return $items->map(function (array $entry) {
-                $targetUser = $entry['user'];
-
-                return [
-                    'friendship_id' => $entry['friendship_id'],
-                    'status' => $entry['status'],
-                    'user' => [
-                        'id' => $targetUser->id,
-                        'username' => $targetUser->username,
-                        'discriminator' => $targetUser->discriminator,
-                        'handle' => $targetUser->handle(),
-                        'display_name' => $targetUser->effectiveDisplayName(),
-                        'avatar_url' => $targetUser->avatarUrl(),
-                        'presence_status' => $targetUser->presence_status->value
-                    ]
-                ];
-            })->values();
-        };
-
-        return response()->json([
-            'online' => $formatList($categorized['online']),
-            'all' => $formatList($categorized['all']),
-            'incoming' => $formatList($categorized['incoming']),
-            'outgoing' => $formatList($categorized['outgoing'])
-        ]);
-    }
-
     public function store(Request $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([

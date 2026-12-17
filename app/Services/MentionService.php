@@ -97,7 +97,10 @@ class MentionService
         $userIds = [];
 
         foreach ($participants as $participant) {
-            if ($isEveryonePinged || $this->isPingedDirectly($participant, $content, $isHerePinged)) {
+            $isPinged = $isEveryonePinged
+                || $this->isPingedDirectly($participant, $content, $isHerePinged);
+
+            if ($isPinged) {
                 $userIds[] = (int) $participant->id;
             }
         }

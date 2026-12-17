@@ -14,6 +14,10 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
+    private const AUTH_ATTEMPTS_PER_MINUTE = 5;
+
+    private const CHAT_MESSAGES_PER_MINUTE = 30;
+
     public function register(): void
     {
     }
@@ -22,6 +26,12 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::shouldBeStrict(! $this->app->isProduction());
 
+        $this->registerViewComposers();
+        $this->registerRateLimiters();
+    }
+
+    private function registerViewComposers(): void
+    {
         View::composer('layouts.workspace', function (ViewContract $view) {
             $user = auth()->user();
             $unreadKeys = [];
@@ -38,7 +48,7 @@ class AppServiceProvider extends ServiceProvider
             $clientI18n = [
                 'locale' => $activeLocale->value,
                 'intlLocale' => $activeLocale->intlTag(),
-                'messages' => trans('js')
+                'messages' => trans('js'),
             ];
 
             $view->with('activeLocale', $activeLocale);
@@ -47,26 +57,31 @@ class AppServiceProvider extends ServiceProvider
                 JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
             ));
         });
+    }
 
+    private function registerRateLimiters(): void
+    {
         RateLimiter::for('login', function (Request $request) {
             $email = strtolower((string) $request->input('email', ''));
             $throttleKey = $email . '|' . $request->ip();
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return Limit::perMinute(self::AUTH_ATTEMPTS_PER_MINUTE)->by($throttleKey);
         });
 
         RateLimiter::for('recovery', function (Request $request) {
-            return Limit::perMinute(5)->by($request->path() . '|' . $request->ip());
+            $throttleKey = $request->path() . '|' . $request->ip();
+
+            return Limit::perMinute(self::AUTH_ATTEMPTS_PER_MINUTE)->by($throttleKey);
         });
 
         RateLimiter::for('chat-message', function (Request $request) {
             $user = $request->user();
 
             if ($user !== null) {
-                return Limit::perMinute(30)->by('user:' . $user->id);
+                return Limit::perMinute(self::CHAT_MESSAGES_PER_MINUTE)->by('user:' . $user->id);
             }
 
-            return Limit::perMinute(30)->by((string) $request->ip());
+            return Limit::perMinute(self::CHAT_MESSAGES_PER_MINUTE)->by((string) $request->ip());
         });
     }
 }

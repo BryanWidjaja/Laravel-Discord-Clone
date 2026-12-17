@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\Gate;
 
 class MessageController extends Controller
 {
+    private const DEFAULT_PAGE_LIMIT = 50;
+
     private const MAX_ATTACHMENT_KILOBYTES = 10240;
+
     private const ALLOWED_MIMES = 'jpg,jpeg,png,gif,webp,mp4,webm,mp3,wav,ogg,pdf,zip,txt,doc,docx';
 
     public function __construct(
@@ -165,7 +168,7 @@ class MessageController extends Controller
         string $targetType,
         int $targetId
     ): JsonResponse {
-        $limit = $request->integer('limit', 50);
+        $limit = $request->integer('limit', self::DEFAULT_PAGE_LIMIT);
         $beforeId = null;
         $aroundId = null;
 
@@ -227,25 +230,32 @@ class MessageController extends Controller
             ], 422);
         }
 
-        $replyId = null;
-
-        if (isset($validated['reply_to_message_id'])) {
-            $candidateId = (int) $validated['reply_to_message_id'];
-            $belongsToScope = Message::query()
-                ->where('id', $candidateId)
-                ->where($scopeColumn, $scopeId)
-                ->exists();
-
-            if ($belongsToScope) {
-                $replyId = $candidateId;
-            }
-        }
+        $replyId = $this->resolveReplyId($validated, $scopeColumn, $scopeId);
 
         return [
             'content' => $content,
             'reply_id' => $replyId,
             'files' => $files,
-            'nonce' => $validated['nonce'] ?? null
+            'nonce' => $validated['nonce'] ?? null,
         ];
+    }
+
+    private function resolveReplyId(array $validated, string $scopeColumn, int $scopeId): ?int
+    {
+        if (! isset($validated['reply_to_message_id'])) {
+            return null;
+        }
+
+        $candidateId = (int) $validated['reply_to_message_id'];
+        $belongsToScope = Message::query()
+            ->where('id', $candidateId)
+            ->where($scopeColumn, $scopeId)
+            ->exists();
+
+        if (! $belongsToScope) {
+            return null;
+        }
+
+        return $candidateId;
     }
 }

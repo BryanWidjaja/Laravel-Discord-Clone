@@ -100,6 +100,8 @@ class ServerInviteController extends Controller
 
         return redirect()
             ->route('servers.show', $invite->server)
-            ->with('status', __('servers.messages.joined_server', ['name' => $invite->server->name]));
+            ->with('status', __('servers.messages.joined_server', [
+                'name' => $invite->server->name,
+            ]));
     }
 }

@@ -22,6 +22,12 @@ class ServerService
 {
     private const CROPPED_IMAGE_MIME_TYPE = 'image/png';
 
+    private const MAX_CROPPED_IMAGE_BYTES = 5 * 1024 * 1024;
+
+    private const INVITE_CODE_LENGTH = 10;
+
+    private const DEFAULT_CHANNEL_NAME = 'general';
+
     public function __construct(private readonly FileCleanupService $fileCleanupService)
     {
     }
@@ -51,13 +57,13 @@ class ServerService
 
             Channel::create([
                 'server_id' => $server->id,
-                'name' => 'general'
+                'name' => self::DEFAULT_CHANNEL_NAME
             ]);
 
             ServerInvite::create([
                 'server_id' => $server->id,
                 'inviter_id' => $owner->id,
-                'code' => strtoupper(Str::random(10)),
+                'code' => strtoupper(Str::random(self::INVITE_CODE_LENGTH)),
                 'expires_at' => null
             ]);
 
@@ -81,28 +87,8 @@ class ServerService
             $payload['category'] = ServerCategory::from($attributes['category']);
         }
 
-        if (! empty($attributes['remove_icon'])) {
-            $payload['icon_path'] = null;
-        } elseif (! empty($attributes['cropped_icon'])) {
-            $storedIcon = $this->storeBase64Image($attributes['cropped_icon'], 'server-icons');
-
-            if ($storedIcon !== null) {
-                $payload['icon_path'] = $storedIcon;
-            }
-        }
-
-        if (! empty($attributes['remove_banner'])) {
-            $payload['banner_path'] = null;
-        } elseif (! empty($attributes['cropped_banner'])) {
-            $storedBanner = $this->storeBase64Image(
-                $attributes['cropped_banner'],
-                'server-banners'
-            );
-
-            if ($storedBanner !== null) {
-                $payload['banner_path'] = $storedBanner;
-            }
-        }
+        $payload += $this->imagePayload($attributes, 'icon', 'server-icons');
+        $payload += $this->imagePayload($attributes, 'banner', 'server-banners');
 
         $replacedImagePaths = $this->fileCleanupService->replacedImagePaths($server, $payload);
 
@@ -113,6 +99,27 @@ class ServerService
         $this->fileCleanupService->deleteStoredImages($replacedImagePaths);
 
         return $server->refresh();
+    }
+
+    private function imagePayload(array $attributes, string $field, string $directory): array
+    {
+        $pathColumn = $field . '_path';
+
+        if (! empty($attributes['remove_' . $field])) {
+            return [$pathColumn => null];
+        }
+
+        if (empty($attributes['cropped_' . $field])) {
+            return [];
+        }
+
+        $storedPath = $this->storeBase64Image($attributes['cropped_' . $field], $directory);
+
+        if ($storedPath === null) {
+            return [];
+        }
+
+        return [$pathColumn => $storedPath];
     }
 
     public function createChannel(Server $server, string $rawName): Channel
@@ -186,7 +193,7 @@ class ServerService
         return ServerInvite::create([
             'server_id' => $server->id,
             'inviter_id' => $inviter->id,
-            'code' => strtoupper(Str::random(10)),
+            'code' => strtoupper(Str::random(self::INVITE_CODE_LENGTH)),
             'expires_at' => $expiresAt
         ]);
     }
@@ -288,7 +295,7 @@ class ServerService
 
         $decoded = base64_decode($parts[1], true);
 
-        if ($decoded === false || strlen($decoded) > 5 * 1024 * 1024) {
+        if ($decoded === false || strlen($decoded) > self::MAX_CROPPED_IMAGE_BYTES) {
             return null;
         }
 
