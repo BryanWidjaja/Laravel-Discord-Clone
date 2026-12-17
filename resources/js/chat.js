@@ -440,12 +440,18 @@ export function initChat() {
             return;
         }
 
+        const reactionsBefore = message.reactions;
+
         try {
             const response = await window.axios.post(`/messages/${message.id}/reactions`, {
                 emoji
             });
-            message.reactions = response.data.reactions;
-            refreshMessage(message);
+            const hasNewerReactions = message.reactions !== reactionsBefore;
+
+            if (! hasNewerReactions) {
+                message.reactions = response.data.reactions;
+                refreshMessage(message);
+            }
         } catch (error) {
             showErrorToast(error);
         }

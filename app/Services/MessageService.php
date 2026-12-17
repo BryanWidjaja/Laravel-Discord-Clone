@@ -228,7 +228,9 @@ class MessageService
     {
         $trimmedEmoji = trim($emoji);
 
-        DB::transaction(function () use ($message, $user, $trimmedEmoji) {
+        return DB::transaction(function () use ($message, $user, $trimmedEmoji) {
+            Message::query()->whereKey($message->id)->lockForUpdate()->first();
+
             $existing = MessageReaction::query()
                 ->where('message_id', $message->id)
                 ->where('user_id', $user->id)
@@ -244,16 +246,16 @@ class MessageService
                     'emoji' => $trimmedEmoji
                 ]);
             }
+
+            $message->load('reactions.user:id,username,display_name');
+            $aggregated = $this->aggregateReactions($message->reactions, $user->id);
+
+            $this->realtimeBroadcaster->send(
+                new ReactionToggled($this->broadcastChannelFor($message), $message->id, $aggregated)
+            );
+
+            return $aggregated;
         });
-
-        $message->load('reactions.user:id,username,display_name');
-        $aggregated = $this->aggregateReactions($message->reactions, $user->id);
-
-        $this->realtimeBroadcaster->send(
-            new ReactionToggled($this->broadcastChannelFor($message), $message->id, $aggregated)
-        );
-
-        return $aggregated;
     }
 
     public function formatCollection(Collection $messages, User $viewer): array
