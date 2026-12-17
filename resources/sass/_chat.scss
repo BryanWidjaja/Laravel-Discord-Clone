@@ -288,7 +288,7 @@
     z-index: 8;
 }
 
-@media (max-width: 767.98px) {
+@include phone {
     .chat-action-bar {
         top: auto;
         bottom: 100%;
@@ -336,6 +336,10 @@
 .chat-action-bar .chat-action-btn:hover {
     background-color: var(--discord-hover);
     color: var(--discord-text-strong);
+}
+
+.chat-action-bar .chat-action-more {
+    display: none;
 }
 
 .chat-attachment-video {
@@ -602,4 +606,183 @@
 .chat-mention-dropdown .dropdown-item.active {
     background-color: var(--discord-selected);
     color: var(--discord-text-strong);
+}
+
+@include phone {
+    .chat-message-row {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    .chat-message-row input {
+        -webkit-user-select: text;
+        user-select: text;
+    }
+
+    .chat-message-row .chat-author-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .chat-message-time {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .chat-attachment-image,
+    .chat-attachment-video {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .chat-message-body audio {
+        max-width: 100%;
+    }
+
+    .chat-attachment-file {
+        max-width: 100%;
+    }
+
+    .chat-attachment-file > span:first-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .chat-action-bar .chat-action-btn:not(.chat-action-more) {
+        display: none;
+    }
+
+    .chat-action-bar .chat-action-more {
+        display: inline-flex;
+        width: 44px;
+        height: 44px;
+    }
+
+    .chat-action-bar .chat-action-more svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .chat-composer-box {
+        padding: 0 0.25rem;
+    }
+
+    .chat-composer-box .icon-btn {
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+    }
+
+    .chat-composer-box .chat-send-btn {
+        display: inline-flex !important;
+    }
+
+    .chat-composer-input {
+        font-size: 16px;
+    }
+
+    .chat-reply-bar {
+        min-height: 44px;
+        padding: 0 4px 0 12px;
+    }
+
+    .chat-reply-bar .icon-btn {
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+    }
+
+    .chat-attachment-bar {
+        max-height: 30dvh;
+        padding: 4px 8px;
+        overflow-y: auto;
+    }
+
+    .chat-attachment-bar > div {
+        max-width: 100%;
+    }
+
+    .chat-attachment-bar .btn-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .chat-pending-file-name {
+        max-width: 45vw;
+    }
+
+    .chat-emoji-picker.is-phone-picker {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 50vh;
+        height: 50dvh;
+        max-height: 50vh;
+        max-height: 50dvh;
+        border-radius: var(--discord-radius-md) var(--discord-radius-md) 0 0;
+    }
+
+    .chat-mention-dropdown {
+        right: 0;
+        left: 0;
+        max-height: 40vh;
+        max-height: 40dvh;
+        border-radius: var(--discord-radius-md) var(--discord-radius-md) 0 0;
+    }
+
+    .chat-mention-dropdown .dropdown-item {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .phone-sheet-reactions {
+        display: flex;
+        justify-content: space-around;
+        gap: 0.5rem;
+        padding: 0.25rem 1rem 0.75rem;
+    }
+
+    .phone-sheet-reaction {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background-color: var(--discord-bg-surface-highest);
+        color: var(--discord-icon-default);
+        font-size: 24px;
+        line-height: 1;
+    }
+
+    .phone-sheet-reaction svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    [data-message-actions-body] .phone-sheet-item {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        text-align: left;
+    }
+
+    [data-message-actions-body] .phone-sheet-item svg {
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
+    }
 }

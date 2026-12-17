@@ -2,10 +2,13 @@ import { createPopper } from '@popperjs/core';
 import { Picker } from 'emoji-picker-element';
 import emojiDataUrl from 'emoji-picker-element-data/en/emojibase/data.json?url';
 
+import { isPhoneView } from './phone-view';
+
 const TWEMOJI_FONT_EMOJI_VERSION = 17;
 const PICKER_OFFSET_PX = 8;
 const VIEWPORT_PADDING_PX = 8;
 const OPEN_ROW_CLASS = 'is-picker-open';
+const PHONE_PICKER_CLASS = 'is-phone-picker';
 const DISMISS_SAFE_SELECTOR =
     '[data-inline-picker], [data-react-trigger], [data-chat-emoji-btn]';
 
@@ -28,7 +31,7 @@ function closeEmojiPicker() {
         return;
     }
 
-    openPicker.popper.destroy();
+    openPicker.popper?.destroy();
     openPicker.anchorObserver.disconnect();
     openPicker.rowElement?.classList.remove(OPEN_ROW_CLASS);
     openPicker.pickerElement.remove();
@@ -82,6 +85,8 @@ export function toggleEmojiPicker(
 
     const rowElement = anchorElement.closest('.chat-message-row');
     const pickerElement = createPickerElement(onSelect);
+    const isPhone = isPhoneView();
+    pickerElement.classList.toggle(PHONE_PICKER_CLASS, isPhone);
     rowElement?.classList.add(OPEN_ROW_CLASS);
     document.body.appendChild(pickerElement);
 
@@ -97,7 +102,9 @@ export function toggleEmojiPicker(
         rowElement,
         pickerElement,
         anchorObserver,
-        popper: positionPicker(anchorElement, pickerElement, { placement, offsetPx })
+        popper: isPhone
+            ? null
+            : positionPicker(anchorElement, pickerElement, { placement, offsetPx })
     };
     document.addEventListener('click', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);

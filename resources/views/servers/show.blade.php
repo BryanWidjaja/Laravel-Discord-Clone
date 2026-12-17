@@ -1,14 +1,16 @@
 @extends('layouts.workspace')
 
 @section('title', 'Discord | #' . $activeChannel->name . ' | ' . $activeServer->name)
+@section('phone_page', 'server')
+@section('phone_screen', request()->routeIs('servers.channels.show') ? 'main' : 'list')
 
 @php
     $tabOptions = [
-        'profile' => ['Server Profile', $can['ManageServer']],
-        'channels' => ['Channel Management', $can['ManageChannels']],
-        'roles' => ['Roles', $can['ManageRoles']],
-        'members' => ['Members', $can['ManageRoles'] || $can['KickMembers']],
-        'delete' => ['Delete Server', $isOwner]
+        'profile' => [__('servers.tabs.profile'), $can['ManageServer']],
+        'channels' => [__('servers.tabs.channels'), $can['ManageChannels']],
+        'roles' => [__('servers.tabs.roles'), $can['ManageRoles']],
+        'members' => [__('servers.tabs.members'), $can['ManageRoles'] || $can['KickMembers']],
+        'delete' => [__('servers.tabs.delete'), $isOwner]
     ];
     $settingsTabs = [];
 
@@ -29,7 +31,7 @@
 
         if ($can['CreateInvite']) {
             $menuItems[] = [
-                'label' => 'Invite to Server',
+                'label' => __('servers.menu.invite_to_server'),
                 'target' => '#invitePeopleModal',
                 'icon' => 'M256,136a8,8,0,0,1-8,8H232v16a8,8,0,0,1-16,0V144H200a8,8,0,0,1,0-16h16V112a8,8,0,0,1,16,0v16h16A8,8,0,0,1,256,136ZM144,157.68a68,68,0,1,0-71.9,0c-20.65,6.76-39.23,19.39-54.17,37.17A8,8,0,0,0,24,208H192a8,8,0,0,0,6.13-13.15C183.18,177.07,164.6,164.44,144,157.68Z'
             ];
@@ -37,7 +39,7 @@
 
         if ($canOpenSettings) {
             $menuItems[] = [
-                'label' => 'Server Settings',
+                'label' => __('servers.menu.server_settings'),
                 'target' => '#serverSettingsModal',
                 'icon' => 'M237.94,107.21a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z'
             ];
@@ -45,14 +47,27 @@
 
         if ($can['ManageChannels']) {
             $menuItems[] = [
-                'label' => 'Create Channel',
+                'label' => __('servers.menu.create_channel'),
                 'target' => '#createChannelModal',
                 'icon' => 'M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z'
             ];
         }
     @endphp
 
-    <button type="button" class="server-menu-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
+    <button type="button" class="server-menu-toggle phone-hidden" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
+        <span class="text-truncate">{{ $activeServer->name }}</span>
+        <svg class="server-menu-caret" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/>
+        </svg>
+    </button>
+
+    <button
+        type="button"
+        class="server-menu-toggle phone-only"
+        data-bs-toggle="offcanvas"
+        data-bs-target="#serverMenuSheet"
+        aria-controls="serverMenuSheet"
+    >
         <span class="text-truncate">{{ $activeServer->name }}</span>
         <svg class="server-menu-caret" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
             <path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/>
@@ -78,7 +93,7 @@
                 <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
                     <path d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40A8,8,0,0,0,176,88v32H112a8,8,0,0,0,0,16h64v32a8,8,0,0,0,13.66,5.66l40-40A8,8,0,0,0,229.66,122.34Z"/>
                 </svg>
-                Leave Server
+                {{ __('servers.menu.leave_server') }}
             </button>
         </li>
     </ul>
@@ -87,8 +102,8 @@
         <button
             type="button"
             class="icon-btn flex-shrink-0"
-            title="Invite"
-            aria-label="Invite"
+            title="{{ __('servers.menu.invite') }}"
+            aria-label="{{ __('servers.menu.invite') }}"
             data-bs-toggle="modal"
             data-bs-target="#invitePeopleModal"
         >
@@ -101,15 +116,15 @@
 
 @section('sidebar_body')
     <div class="d-flex align-items-center justify-content-between px-2 mb-2">
-        <span class="small fw-bold text-secondary">Text Channels</span>
+        <span class="small fw-bold text-secondary">{{ __('servers.sidebar.text_channels') }}</span>
         @if ($can['ManageChannels'])
             <button
                 type="button"
                 class="btn btn-link btn-sm text-secondary p-0 text-decoration-none fs-5 lh-1"
                 data-bs-toggle="modal"
                 data-bs-target="#createChannelModal"
-                title="Create Channel"
-                aria-label="Create Channel"
+                title="{{ __('servers.sidebar.create_channel') }}"
+                aria-label="{{ __('servers.sidebar.create_channel') }}"
             >
                 +
             </button>
@@ -137,17 +152,37 @@
 @section('workspace_main')
 <header class="workspace-topbar">
     <div class="d-flex align-items-center gap-2 min-w-0">
-        <span class="text-secondary fw-normal fs-5">#</span>
-        <span class="fw-bold text-white text-truncate" data-active-channel-title>{{ $activeChannel->name }}</span>
+        @include('home.partials.phone-back')
+        <button
+            type="button"
+            class="phone-title-btn d-flex align-items-center gap-2 min-w-0"
+            aria-label="{{ __('workspace.phone.details') }}"
+            data-phone-details-open
+        >
+            <span class="text-secondary fw-normal fs-5">#</span>
+            <span class="fw-bold text-white text-truncate" data-active-channel-title>{{ $activeChannel->name }}</span>
+        </button>
     </div>
 
     <div class="d-flex align-items-center gap-2">
         @include('partials.topbar-actions')
+        <button
+            type="button"
+            class="icon-btn phone-only"
+            aria-label="{{ __('servers.search_open') }}"
+            aria-expanded="false"
+            data-server-search-toggle
+        >
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/>
+            </svg>
+        </button>
         <div class="position-relative server-search">
             <input
                 type="search"
                 class="form-control form-control-sm auth-input"
-                placeholder="Search server messages..."
+                placeholder="{{ __('servers.search_placeholder') }}"
+                aria-label="{{ __('servers.search_placeholder') }}"
                 data-server-search-input
                 data-search-url="{{ route('servers.search', $activeServer) }}"
             >
@@ -177,11 +212,12 @@
             'canPin' => $can['PinMessages'],
             'canMentionEveryone' => $can['MentionEveryone'],
             'mentionRoles' => $serverRoles->map->only(['name', 'is_mentionable']),
-            'placeholder' => 'Message #' . $activeChannel->name
+            'placeholder' => __('servers.message_channel_placeholder', ['channel' => $activeChannel->name])
         ])
     </section>
 
     <aside class="workspace-right-panel">
+        @include('home.partials.phone-details-header', ['detailsTitle' => $activeServer->name])
         @foreach ($participants as $sectionKey => $section)
                 <div class="mb-3">
                     <div class="member-group-heading">
@@ -223,25 +259,62 @@
 @endsection
 
 @push('modals')
+<div
+    class="offcanvas offcanvas-bottom phone-sheet"
+    tabindex="-1"
+    id="serverMenuSheet"
+    aria-label="{{ __('servers.menu.open') }}"
+>
+    <div class="phone-sheet-handle"></div>
+    <div class="offcanvas-body">
+        @foreach ($menuItems as $menuItem)
+            <button
+                type="button"
+                class="phone-sheet-item"
+                data-bs-dismiss="offcanvas"
+                data-bs-toggle="modal"
+                data-bs-target="{{ $menuItem['target'] }}"
+            >
+                <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <path d="{{ $menuItem['icon'] }}"/>
+                </svg>
+                {{ $menuItem['label'] }}
+            </button>
+        @endforeach
+        <button
+            type="button"
+            class="phone-sheet-item is-danger"
+            data-bs-dismiss="offcanvas"
+            data-bs-toggle="modal"
+            data-bs-target="#leaveServerModal"
+        >
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d="M120,216a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h64a8,8,0,0,1,0,16H56V208h56A8,8,0,0,1,120,216Zm109.66-93.66-40-40A8,8,0,0,0,176,88v32H112a8,8,0,0,0,0,16h64v32a8,8,0,0,0,13.66,5.66l40-40A8,8,0,0,0,229.66,122.34Z"/>
+            </svg>
+            {{ __('servers.menu.leave_server') }}
+        </button>
+    </div>
+</div>
+
 <div class="modal fade" id="leaveServerModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form method="POST" action="{{ route('servers.leave', $activeServer) }}">
                 @csrf
                 <div class="modal-header">
-                    <h2 class="modal-title">Leave {{ $activeServer->name }}</h2>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="modal-title">{{ __('servers.leave_modal.title', ['server' => $activeServer->name]) }}</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
                 </div>
                 <div class="modal-body">
                     @if ($isOwner)
-                        If other members remain in this server, you must transfer ownership first. If you are the last remaining member, leaving will permanently delete the server.
+                        {{ __('servers.leave_modal.owner_warning') }}
                     @else
-                        Are you sure you want to leave {{ $activeServer->name }}?
+                        {{ __('servers.leave_modal.member_confirm', ['server' => $activeServer->name]) }}
                     @endif
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Confirm Leave</button>
+                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{ __('servers.leave_modal.cancel') }}</button>
+                    <button type="submit" class="btn btn-danger">{{ __('servers.leave_modal.confirm') }}</button>
                 </div>
             </form>
         </div>
@@ -255,25 +328,25 @@
             <form method="POST" action="{{ route('servers.channels.store', $activeServer) }}">
                 @csrf
                 <div class="modal-header">
-                    <h2 class="modal-title">Create Text Channel</h2>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="modal-title">{{ __('servers.create_channel_modal.title') }}</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
                 </div>
                 <div class="modal-body">
-                    <label for="new_channel_name" class="form-label auth-label">Channel name</label>
+                    <label for="new_channel_name" class="form-label auth-label">{{ __('servers.create_channel_modal.name_label') }}</label>
                     <input
                         type="text"
                         id="new_channel_name"
                         name="name"
                         class="form-control auth-input"
-                        placeholder="new-channel"
+                        placeholder="{{ __('servers.create_channel_modal.name_placeholder') }}"
                         data-channel-slug-input
                         required
                     >
-                    <div class="form-text small">Spaces are automatically converted to hyphens.</div>
+                    <div class="form-text small">{{ __('servers.create_channel_modal.slug_hint') }}</div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-discord">Create Channel</button>
+                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{ __('servers.create_channel_modal.cancel') }}</button>
+                    <button type="submit" class="btn btn-discord">{{ __('servers.create_channel_modal.submit') }}</button>
                 </div>
             </form>
         </div>
@@ -286,11 +359,11 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title">Invite Friends to {{ $activeServer->name }}</h2>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h2 class="modal-title">{{ __('servers.invite_modal.title', ['server' => $activeServer->name]) }}</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
             </div>
             <div class="modal-body">
-                <label class="form-label auth-label">Shareable invite link</label>
+                <label class="form-label auth-label">{{ __('servers.invite_modal.link_label') }}</label>
                 <div class="input-group mb-3">
                     <input
                         type="text"
@@ -299,20 +372,20 @@
                         value="{{ $latestInvite ? route('invites.show', $latestInvite->code) : '' }}"
                         data-invite-link-input
                     >
-                    <button type="button" class="btn btn-discord btn-sm" data-copy-invite-btn>Copy</button>
+                    <button type="button" class="btn btn-discord btn-sm" data-copy-invite-btn>{{ __('servers.invite_modal.copy') }}</button>
                 </div>
 
                 <div class="d-flex gap-2 align-items-end">
                     <div class="flex-grow-1">
-                        <label for="invite_expiration" class="form-label auth-label">Expire after</label>
+                        <label for="invite_expiration" class="form-label auth-label">{{ __('servers.invite_modal.expire_after') }}</label>
                         <select id="invite_expiration" class="form-select auth-input" data-invite-expiration>
-                            <option value="never">Never</option>
-                            <option value="30m">30 minutes</option>
-                            <option value="1h">1 hour</option>
-                            <option value="6h">6 hours</option>
-                            <option value="12h">12 hours</option>
-                            <option value="1d">1 day</option>
-                            <option value="7d">7 days</option>
+                            <option value="never">{{ __('servers.invite_modal.expirations.never') }}</option>
+                            <option value="30m">{{ __('servers.invite_modal.expirations.30m') }}</option>
+                            <option value="1h">{{ __('servers.invite_modal.expirations.1h') }}</option>
+                            <option value="6h">{{ __('servers.invite_modal.expirations.6h') }}</option>
+                            <option value="12h">{{ __('servers.invite_modal.expirations.12h') }}</option>
+                            <option value="1d">{{ __('servers.invite_modal.expirations.1d') }}</option>
+                            <option value="7d">{{ __('servers.invite_modal.expirations.7d') }}</option>
                         </select>
                     </div>
                     <button
@@ -321,7 +394,7 @@
                         data-generate-invite-btn
                         data-invite-url="{{ route('servers.invites.store', $activeServer) }}"
                     >
-                        Generate New Link
+                        {{ __('servers.invite_modal.generate') }}
                     </button>
                 </div>
             </div>
@@ -341,8 +414,8 @@
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content server-settings-content">
             <div class="modal-header">
-                <h2 class="modal-title">Server Settings: {{ $activeServer->name }}</h2>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h2 class="modal-title">{{ __('servers.settings_modal.title', ['server' => $activeServer->name]) }}</h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
             </div>
             <div class="modal-body server-settings-body">
                 <ul class="nav server-settings-nav" role="tablist" aria-orientation="vertical">
@@ -368,7 +441,7 @@
                                 @method('PATCH')
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-6">
-                                        <label class="form-label auth-label">Server name</label>
+                                        <label class="form-label auth-label">{{ __('servers.settings_modal.server_name') }}</label>
                                         <input
                                             type="text"
                                             name="name"
@@ -379,11 +452,18 @@
                                         >
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label auth-label">Category</label>
+                                        <label class="form-label auth-label">{{ __('servers.settings_modal.category') }}</label>
                                         <select name="category" class="form-select auth-input" data-initial-value="{{ $activeServer->category->value }}">
-                                            @foreach ($categories as $categoryOption)
-                                                <option value="{{ $categoryOption }}" @selected($activeServer->category->value === $categoryOption)>
-                                                    {{ $categoryOption }}
+                                            @foreach (\App\Enums\ServerCategory::cases() as $categoryCase)
+                                                <option value="{{ $categoryCase->value }}" @selected($activeServer->category->value === $categoryCase->value)>
+                                                    {{ __('workspace.categories.' . match ($categoryCase) {
+                                                        \App\Enums\ServerCategory::Gaming => 'gaming',
+                                                        \App\Enums\ServerCategory::Music => 'music',
+                                                        \App\Enums\ServerCategory::Education => 'education',
+                                                        \App\Enums\ServerCategory::ScienceAndTech => 'science_and_tech',
+                                                        \App\Enums\ServerCategory::Entertainment => 'entertainment',
+                                                        \App\Enums\ServerCategory::Community => 'community'
+                                                    }) }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -391,25 +471,25 @@
                                 </div>
 
                                 <div class="mb-3">
-                                    <label class="form-label auth-label">Description</label>
+                                    <label class="form-label auth-label">{{ __('servers.settings_modal.description') }}</label>
                                     <textarea name="description" rows="3" class="form-control auth-input" data-initial-value="{{ $activeServer->description }}">{{ $activeServer->description }}</textarea>
                                 </div>
 
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-6">
-                                        <label class="form-label auth-label">Update server icon (1:1)</label>
+                                        <label class="form-label auth-label">{{ __('servers.settings_modal.update_icon') }}</label>
                                         <input type="file" accept="image/*" class="form-control auth-input" data-crop-shape="circle" data-crop-target="#edit_server_cropped_icon">
                                         <input type="hidden" id="edit_server_cropped_icon" name="cropped_icon" data-initial-value="">
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label auth-label">Update server banner (2:1)</label>
+                                        <label class="form-label auth-label">{{ __('servers.settings_modal.update_banner') }}</label>
                                         <input type="file" accept="image/*" class="form-control auth-input" data-crop-shape="rect" data-crop-target="#edit_server_cropped_banner">
                                         <input type="hidden" id="edit_server_cropped_banner" name="cropped_banner" data-initial-value="">
                                     </div>
                                 </div>
 
                                 <div class="d-none" data-live-diff-save-wrap>
-                                    <button type="submit" class="btn btn-success px-4">Save Server Profile</button>
+                                    <button type="submit" class="btn btn-success px-4">{{ __('servers.settings_modal.save_profile') }}</button>
                                 </div>
                             </form>
                         </div>
@@ -425,13 +505,13 @@
                                             @method('PATCH')
                                             <span class="text-secondary fw-normal">#</span>
                                             <input type="text" name="name" value="{{ $channelRow->name }}" class="form-control form-control-sm auth-input" data-channel-slug-input required>
-                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Rename</button>
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('servers.settings_modal.rename') }}</button>
                                         </form>
                                         @if ($channels->count() > 1)
                                             <form method="POST" action="{{ route('servers.channels.destroy', [$activeServer, $channelRow]) }}">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                                                <button type="submit" class="btn btn-sm btn-danger">{{ __('servers.settings_modal.delete') }}</button>
                                             </form>
                                         @endif
                                     </div>
@@ -455,7 +535,7 @@
                     @if ($isOwner)
                         <div class="tab-pane fade {{ $activeTab === 'delete' ? 'show active' : '' }}" id="srvTabDelete">
                             <p class="text-secondary mb-3">
-                                Permanently deleting <strong>{{ $activeServer->name }}</strong> removes all channels, messages, and invites.
+                                {!! __('servers.settings_modal.delete_warning', ['server' => '<strong>' . e($activeServer->name) . '</strong>']) !!}
                             </p>
                             @error('confirm_name')
                                 <div class="text-danger small mb-3">{{ $message }}</div>
@@ -466,7 +546,7 @@
                                 data-bs-toggle="modal"
                                 data-bs-target="#deleteServerModal"
                             >
-                                Delete Server Permanently
+                                {{ __('servers.settings_modal.delete_permanently') }}
                             </button>
                         </div>
                     @endif
@@ -485,15 +565,15 @@
                 @csrf
                 @method('DELETE')
                 <div class="modal-header">
-                    <h2 class="modal-title" id="kickMemberTitle">Kick '<span data-member-name-slot></span>'</h2>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="modal-title" id="kickMemberTitle">{{ __('servers.kick_modal.title_prefix') }}<span data-member-name-slot></span>{{ __('servers.kick_modal.title_suffix') }}</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
                 </div>
                 <div class="modal-body">
-                    Are you sure you want to kick <strong data-member-name-slot></strong> from <strong>{{ $activeServer->name }}</strong>? They will be able to rejoin with a new invite.
+                    {{ __('servers.kick_modal.confirm_prefix') }}<strong data-member-name-slot></strong>{{ __('servers.kick_modal.confirm_middle') }}<strong>{{ $activeServer->name }}</strong>{{ __('servers.kick_modal.confirm_suffix') }}
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Kick</button>
+                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{ __('servers.kick_modal.cancel') }}</button>
+                    <button type="submit" class="btn btn-danger">{{ __('servers.kick_modal.submit') }}</button>
                 </div>
             </form>
         </div>
@@ -509,21 +589,21 @@
                 @csrf
                 <input type="hidden" name="user_id" value="" data-member-id-input>
                 <div class="modal-header">
-                    <h2 class="modal-title" id="transferOwnershipTitle">Transfer ownership</h2>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="modal-title" id="transferOwnershipTitle">{{ __('servers.transfer_modal.title') }}</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
                 </div>
                 <div class="modal-body">
-                    <p>Transfer ownership of <strong>{{ $activeServer->name }}</strong> to <strong data-member-name-slot></strong>?</p>
+                    <p>{{ __('servers.transfer_modal.confirm_prefix') }}<strong>{{ $activeServer->name }}</strong>{{ __('servers.transfer_modal.confirm_middle') }}<strong data-member-name-slot></strong>{{ __('servers.transfer_modal.confirm_suffix') }}</p>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="transfer_ownership_acknowledge" required data-confirm-gate>
                         <label class="form-check-label" for="transfer_ownership_acknowledge">
-                            I acknowledge that by transferring ownership of this server to <span data-member-name-slot></span>, it officially belongs to them.
+                            {{ __('servers.transfer_modal.acknowledge_prefix') }}<span data-member-name-slot></span>{{ __('servers.transfer_modal.acknowledge_suffix') }}
                         </label>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-discord" disabled data-confirm-submit>Transfer ownership</button>
+                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{ __('servers.transfer_modal.cancel') }}</button>
+                    <button type="submit" class="btn btn-discord" disabled data-confirm-submit>{{ __('servers.transfer_modal.submit') }}</button>
                 </div>
             </form>
         </div>
@@ -538,12 +618,12 @@
                 @method('DELETE')
                 <input type="hidden" name="confirm_force_delete" value="1">
                 <div class="modal-header">
-                    <h2 class="modal-title" id="deleteServerTitle">Delete '{{ $activeServer->name }}'</h2>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h2 class="modal-title" id="deleteServerTitle">{{ __('servers.delete_modal.title', ['server' => $activeServer->name]) }}</h2>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="{{ __('workspace.modals.close') }}"></button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete <strong>{{ $activeServer->name }}</strong>? This action cannot be undone.</p>
-                    <label for="delete_server_confirm_name" class="form-label auth-label">Enter server name</label>
+                    <p>{{ __('servers.delete_modal.confirm_prefix') }}<strong>{{ $activeServer->name }}</strong>{{ __('servers.delete_modal.confirm_suffix') }}</p>
+                    <label for="delete_server_confirm_name" class="form-label auth-label">{{ __('servers.delete_modal.enter_name_label') }}</label>
                     <input
                         type="text"
                         id="delete_server_confirm_name"
@@ -556,8 +636,8 @@
                     >
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger" disabled data-confirm-submit>Delete server</button>
+                    <button type="button" class="btn btn-link" data-bs-dismiss="modal">{{ __('servers.delete_modal.cancel') }}</button>
+                    <button type="submit" class="btn btn-danger" disabled data-confirm-submit>{{ __('servers.delete_modal.submit') }}</button>
                 </div>
             </form>
         </div>

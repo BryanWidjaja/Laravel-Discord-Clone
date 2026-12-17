@@ -1,6 +1,6 @@
 <div class="modal fade" id="userDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content overflow-hidden">
+        <div class="modal-content user-modal-content">
             <div data-user-modal-skeleton class="p-4">
                 <x-skeleton variant="chat" :count="3" />
             </div>
@@ -11,12 +11,12 @@
                         type="button"
                         class="btn-close btn-close-white position-absolute top-0 end-0 m-3"
                         data-bs-dismiss="modal"
-                        aria-label="Close"
+                        aria-label="{{ __('workspace.modals.close') }}"
                     ></button>
                 </div>
 
                 <div class="user-modal-avatar-wrap">
-                    <img src="{{ \App\Models\User::defaultAvatarUrl() }}" alt="Avatar" class="user-modal-avatar" data-user-avatar>
+                    <img src="{{ \App\Models\User::defaultAvatarUrl() }}" alt="{{ __('workspace.modals.user_detail.avatar_alt') }}" class="user-modal-avatar" data-user-avatar>
                 </div>
 
                 <div class="p-3 pt-2">
@@ -35,21 +35,21 @@
                     </div>
 
                     <div class="p-3 rounded mb-3 surface-tertiary">
-                        <div class="small fw-semibold text-secondary mb-1">About me</div>
+                        <div class="small fw-semibold text-secondary mb-1">{{ __('workspace.modals.user_detail.about_me') }}</div>
                         <p class="small mb-2 text-light" data-user-bio></p>
-                        <div class="small fw-semibold text-secondary mb-1">Member since</div>
+                        <div class="small fw-semibold text-secondary mb-1">{{ __('workspace.modals.user_detail.member_since') }}</div>
                         <div class="small text-light" data-user-since></div>
                     </div>
 
                     <ul class="nav nav-tabs border-secondary mb-3" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active small" data-bs-toggle="tab" data-bs-target="#mutualServersPane" type="button" role="tab">
-                                Mutual Servers (<span data-mutual-servers-count>0</span>)
+                                {{ __('workspace.modals.user_detail.mutual_servers') }} (<span data-mutual-servers-count>0</span>)
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link small" data-bs-toggle="tab" data-bs-target="#mutualFriendsPane" type="button" role="tab">
-                                Mutual Friends (<span data-mutual-friends-count>0</span>)
+                                {{ __('workspace.modals.user_detail.mutual_friends') }} (<span data-mutual-friends-count>0</span>)
                             </button>
                         </li>
                     </ul>

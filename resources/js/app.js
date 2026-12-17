@@ -4,6 +4,7 @@ import { initAuthPage } from './auth';
 import { initChat } from './chat';
 import { initImageCropper } from './cropper';
 import { initEcho } from './echo';
+import { initPhoneView } from './phone-view';
 import { initPresence } from './presence';
 import { initUserDetailModal } from './profile-modal';
 import { initWorkspace } from './workspace';
@@ -26,12 +27,14 @@ window.BootstrapUI = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    const tooltipElements = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    const isTouchOnly = window.matchMedia('(hover: none)').matches;
+    const tooltipElements = isTouchOnly ? [] : document.querySelectorAll('[data-bs-toggle="tooltip"]');
 
     tooltipElements.forEach((element) => {
         new Tooltip(element);
     });
 
+    initPhoneView();
     initEcho();
     initAuthPage();
     initImageCropper();

@@ -1,6 +1,7 @@
 .workspace-shell {
     display: flex;
     height: 100vh;
+    height: 100dvh;
     width: 100vw;
     overflow: hidden;
     background-color: var(--discord-bg-tertiary);
@@ -375,13 +376,9 @@
     color: var(--discord-text-muted);
 }
 
-@media (max-width: 767.98px) {
+@include phone {
     .pins-popout {
-        position: fixed;
-        top: 48px;
-        right: 8px;
-        left: 80px;
-        width: auto;
+        display: none !important;
     }
 }
 
@@ -390,13 +387,14 @@
 }
 
 .context-sidebar-body > .d-flex:first-child,
+.context-sidebar-body > .phone-only:first-child + .d-flex,
 .tab-pane > .friends-list-heading:first-child {
     min-height: 32px;
     line-height: 32px;
 }
 
-.workspace-right-panel > h2:first-child,
-.workspace-right-panel > :first-child > .member-group-heading,
+.workspace-right-panel > h2:first-of-type,
+.workspace-right-panel > [data-phone-pins-slot] + * > .member-group-heading,
 .friends-add-heading {
     line-height: 32px;
 }
@@ -452,9 +450,25 @@
     color: var(--discord-text-normal);
 }
 
-@media (max-width: 992px) {
+@media (max-width: 991.98px) {
     .workspace-right-panel {
         display: none;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) and (min-height: 500.02px) {
+    .workspace-content-row {
+        position: relative;
+    }
+
+    .is-member-overlay-open .workspace-right-panel {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 5;
+        display: block;
+        box-shadow: -8px 0 16px rgba(0, 0, 0, 0.32);
     }
 }
 
@@ -482,42 +496,42 @@
     box-shadow: none !important;
 }
 
-@media (max-width: 767.98px) {
-    .context-sidebar,
-    .user-panel-card {
-        transition: transform 0.18s ease;
-    }
-
-    .context-sidebar {
-        position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 72px;
-        z-index: 1040;
-        border-top: 0;
-        border-top-left-radius: 0;
-        transform: translateX(-100%) translateX(-72px);
-    }
-
-    .context-sidebar.is-open {
-        transform: none;
-    }
-
-    .user-panel-card {
-        position: fixed;
-        left: 80px;
-        z-index: 1041;
-        width: 256px;
-        transform: translateX(-100%) translateX(-80px);
-    }
-
-    .context-sidebar.is-open ~ .user-panel-card {
-        transform: none;
+@include phone {
+    .workspace-topbar {
+        position: relative;
     }
 
     .server-search {
-        width: 140px;
+        display: none;
+        width: 100%;
         margin-left: 0;
+    }
+
+    .server-search.is-expanded {
+        position: absolute !important;
+        inset: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        padding: 0 8px;
+        background-color: var(--discord-bg);
+    }
+
+    .server-search .form-control {
+        height: 40px;
+        font-size: 16px;
+    }
+
+    .server-search.is-expanded .form-control {
+        flex: 1;
+    }
+
+    .server-search-results {
+        top: 100%;
+        left: 0;
+        width: auto;
+        max-height: 60vh;
+        max-height: 60dvh;
     }
 }
 
@@ -669,7 +683,7 @@
     color: var(--discord-text-brand);
 }
 
-@media (max-width: 767.98px) {
+@include phone {
     .friends-title,
     .friends-divider {
         display: none;
@@ -680,8 +694,14 @@
     }
 
     .friends-tabs .nav-link {
+        min-height: 44px;
         padding-inline: 8px;
         font-size: 0.875rem;
+    }
+
+    .friend-row-actions .icon-btn {
+        width: 44px;
+        height: 44px;
     }
 }
 
@@ -838,4 +858,240 @@
     font-size: 0.875rem;
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.32);
     pointer-events: auto;
+}
+
+.phone-title-btn {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (min-width: 992px), (min-width: 768px) and (min-height: 500.02px) {
+    .phone-only {
+        display: none !important;
+    }
+}
+
+@include phone {
+    .phone-hidden {
+        display: none !important;
+    }
+
+    .workspace-shell[data-phone-screen='list'] .workspace-sidebar {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .workspace-shell[data-phone-screen='list'] .workspace-main,
+    .workspace-shell:not([data-phone-screen='list']) .workspace-sidebar,
+    .workspace-shell[data-phone-page='settings'][data-phone-screen='list'] .server-rail {
+        display: none;
+    }
+
+    .workspace-sidebar .context-sidebar {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+
+    .workspace-right-panel {
+        display: none;
+    }
+
+    .workspace-shell[data-phone-screen='details'] .workspace-topbar,
+    .workspace-shell[data-phone-screen='details'] .workspace-center {
+        display: none;
+    }
+
+    .workspace-shell[data-phone-screen='details'] .workspace-right-panel {
+        display: block;
+        flex: 1;
+        width: 100%;
+        border-left: 0;
+    }
+
+    .workspace-shell[data-phone-details-tab='pins'] .workspace-right-panel
+        > :not(.phone-details-header):not([data-phone-pins-slot]),
+    .workspace-shell:not([data-phone-details-tab='pins']) [data-phone-pins-slot] {
+        display: none !important;
+    }
+
+    .server-rail,
+    .context-sidebar-body,
+    .workspace-center,
+    .workspace-right-panel,
+    .pins-popout-list,
+    .server-search-results {
+        overscroll-behavior: contain;
+    }
+
+    .server-rail-btn {
+        width: 48px;
+        height: 48px;
+    }
+
+    .sidebar-nav-link {
+        min-height: 44px;
+    }
+
+    .context-sidebar-body .btn-link[data-bs-toggle='modal'] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .server-menu-toggle {
+        min-height: 44px;
+    }
+
+    .context-sidebar-header .icon-btn,
+    .user-panel-card .icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .user-panel-card {
+        height: auto;
+        min-height: 56px;
+    }
+
+    .user-panel-card [data-user-profile-trigger] {
+        min-height: 44px;
+    }
+
+    .workspace-topbar {
+        height: 48px;
+        padding: 0 8px;
+    }
+
+    .workspace-topbar .icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .workspace-topbar > :first-child:not(.phone-back-btn),
+    .workspace-topbar > .phone-back-btn + * {
+        min-width: 0;
+    }
+
+    .workspace-topbar > :last-child:not(:first-child) {
+        flex-shrink: 0;
+    }
+
+    .phone-title-btn {
+        min-height: 44px;
+        cursor: pointer;
+    }
+
+    .phone-back-btn {
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+        margin-left: -4px;
+    }
+
+    .phone-details-header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 4px;
+        padding: 4px 8px 0;
+        background-color: var(--discord-bg);
+        border-bottom: 1px solid var(--discord-border-subtle);
+        font-weight: 600;
+        color: var(--discord-text-strong);
+    }
+
+    .phone-details-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .phone-details-tabs,
+    .phone-details-header > :has(> [data-phone-details-tab]) {
+        display: flex;
+        flex: 0 0 100%;
+    }
+
+    .phone-details-header [data-phone-details-tab] {
+        flex: 1;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: var(--discord-text-muted);
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .phone-details-header [data-phone-details-tab][aria-selected='true'] {
+        border-bottom-color: var(--discord-brand);
+        color: var(--discord-text-strong);
+    }
+
+    .phone-sheet.offcanvas-bottom {
+        --bs-offcanvas-bg: var(--discord-bg-modal);
+        --bs-offcanvas-height: auto;
+        height: auto;
+        max-height: 80vh;
+        max-height: 80dvh;
+        padding-bottom: 8px;
+        border-radius: 16px 16px 0 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .phone-sheet-handle {
+        flex-shrink: 0;
+        width: 36px;
+        height: 4px;
+        margin: 8px auto;
+        border-radius: 2px;
+        background-color: var(--discord-text-muted);
+        opacity: 0.6;
+    }
+
+    .phone-sheet-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 48px;
+        padding: 0 16px;
+        border: 0;
+        background: transparent;
+        color: var(--discord-text-normal);
+        font-size: 1rem;
+        text-align: left;
+    }
+
+    .phone-sheet-item:hover,
+    .phone-sheet-item:active {
+        background-color: var(--discord-hover);
+    }
+
+    .phone-sheet-item.is-danger {
+        color: var(--discord-text-critical);
+    }
 }

@@ -11,34 +11,20 @@
 @endpush
 
 @section('body')
-<div class="workspace-shell">
+<div class="workspace-shell" data-phone-screen="@yield('phone_screen', 'main')" data-phone-page="@yield('phone_page', 'home')">
     <div class="workspace-sidebar">
-    <nav class="server-rail" aria-label="Servers">
-        <div class="server-rail-item d-md-none">
-            <button
-                type="button"
-                class="server-rail-btn"
-                data-sidebar-toggle
-                aria-label="Toggle sidebar"
-                aria-controls="contextSidebar"
-                aria-expanded="false"
-            >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/>
-                </svg>
-            </button>
-        </div>
-
+    <nav class="server-rail" aria-label="{{ __('workspace.rail.servers_aria') }}">
         <div class="server-rail-item {{ request()->routeIs('home') || request()->routeIs('chat-rooms.*') ? 'is-active' : '' }}" data-unread-key="room">
             <span class="server-rail-pill"></span>
             <a
                 href="{{ route('home') }}"
                 class="server-rail-btn"
+                data-phone-home-link
                 data-bs-toggle="tooltip"
                 data-bs-placement="right"
-                title="Direct Messages"
+                title="{{ __('workspace.rail.direct_messages') }}"
             >
-                <img src="{{ asset('assets/common/logo-glyph.svg') }}" alt="Home" width="22" height="22">
+                <img src="{{ asset('assets/common/logo-glyph.svg') }}" alt="{{ __('workspace.rail.home_alt') }}" width="22" height="22">
             </a>
         </div>
 
@@ -74,8 +60,8 @@
                 class="server-rail-btn server-rail-btn-action fs-4"
                 data-bs-toggle="modal"
                 data-bs-target="#createServerModal"
-                title="Add a Server"
-                aria-label="Add a Server"
+                title="{{ __('workspace.rail.add_server') }}"
+                aria-label="{{ __('workspace.rail.add_server') }}"
             >
                 +
             </button>
@@ -118,8 +104,8 @@
                     <a
                         href="{{ route('settings.index') }}"
                         class="icon-btn"
-                        title="User settings"
-                        aria-label="User settings"
+                        title="{{ __('workspace.rail.user_settings') }}"
+                        aria-label="{{ __('workspace.rail.user_settings') }}"
                     >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                             <path d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.43 7.43 0 0 0-.05.94 7.43 7.43 0 0 0 .05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96a7.28 7.28 0 0 0 1.63.94l.36 2.54a.49.49 0 0 0 .49.42h3.84a.49.49 0 0 0 .49-.42l.36-2.54a7.28 7.28 0 0 0 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/>

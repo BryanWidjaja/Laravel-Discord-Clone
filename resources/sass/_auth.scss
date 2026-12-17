@@ -1,5 +1,6 @@
 .auth-viewport {
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--discord-bg-frame);
     display: flex;
     align-items: center;
@@ -209,6 +210,50 @@
     border: 1px solid var(--discord-border-subtle);
     border-radius: var(--discord-radius-sm);
     background-color: var(--discord-bg-surface-high);
+}
+
+.auth-locale-form {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--discord-border-subtle);
+}
+
+.auth-locale-label {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--discord-text-muted-chat);
+}
+
+.auth-locale-select {
+    width: auto;
+    min-width: 148px;
+    height: 32px;
+    padding: 4px 32px 4px 10px;
+    border: 1px solid var(--discord-input-border);
+    border-radius: var(--discord-radius-sm);
+    background-color: var(--discord-input-bg);
+    color: var(--discord-text-normal);
+    font-size: 13px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.auth-locale-select:focus {
+    border-color: var(--discord-border-focus);
+    background-color: var(--discord-input-bg);
+    color: var(--discord-text-normal);
+    box-shadow: none;
+}
+
+.auth-locale-select option {
+    background-color: var(--discord-bg-tertiary);
+    color: var(--discord-text-normal);
 }
 
 @media (max-width: 575.98px) {

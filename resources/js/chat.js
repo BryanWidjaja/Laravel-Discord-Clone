@@ -1,16 +1,20 @@
 import checkIcon from '@phosphor-icons/core/assets/bold/check-bold.svg?raw';
 import replyIcon from '@phosphor-icons/core/assets/fill/arrow-bend-up-left-fill.svg?raw';
 import copyIcon from '@phosphor-icons/core/assets/fill/copy-fill.svg?raw';
+import dotsIcon from '@phosphor-icons/core/assets/fill/dots-three-fill.svg?raw';
 import editIcon from '@phosphor-icons/core/assets/fill/pencil-simple-fill.svg?raw';
 import pinIcon from '@phosphor-icons/core/assets/fill/push-pin-fill.svg?raw';
 import unpinIcon from '@phosphor-icons/core/assets/fill/push-pin-slash-fill.svg?raw';
 import reactIcon from '@phosphor-icons/core/assets/fill/smiley-fill.svg?raw';
 import speakIcon from '@phosphor-icons/core/assets/fill/speaker-high-fill.svg?raw';
 import deleteIcon from '@phosphor-icons/core/assets/fill/trash-fill.svg?raw';
+import { Offcanvas } from 'bootstrap';
 
 import { toggleEmojiPicker } from './emoji-picker';
+import { getIntlLocale, t } from './i18n';
+import { isPhoneView, showPhoneScreen } from './phone-view';
 import { initPinsPopout } from './pins';
-import { errorMessageFrom, showErrorToast } from './toast';
+import { errorMessageFrom, showErrorToast, showSuccessToast } from './toast';
 import { channelUnreadKey, clearUnread, roomUnreadKey } from './unread';
 
 const TWO_HOURS_SECONDS = 7200;
@@ -30,6 +34,10 @@ const FEED_BOTTOM_PADDING_PX = 24;
 const COMPOSER_PICKER_OFFSET_PX = 20;
 const DIVIDER_SELECTOR = '.chat-date-divider, .chat-new-divider';
 const MS_PER_DAY = 86400000;
+const TYPING_NAMES_TOKEN = '__TYPING_NAMES__';
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_MOVE_LIMIT_PX = 10;
+const QUICK_REACTIONS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}'];
 const ACTION_ICONS = {
     react: reactIcon,
     reply: replyIcon,
@@ -39,26 +47,37 @@ const ACTION_ICONS = {
     edit: editIcon,
     delete: deleteIcon,
     pin: pinIcon,
-    unpin: unpinIcon
+    unpin: unpinIcon,
+    more: dotsIcon
 };
 
-const DAY_LABEL_FORMAT = new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric'
-});
+let dateFormatters = null;
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-    month: '2-digit',
-    day: '2-digit',
-    year: 'numeric'
-});
+function getDateFormatters() {
+    if (dateFormatters !== null) {
+        return dateFormatters;
+    }
 
-const TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-});
+    const locale = getIntlLocale();
+    dateFormatters = {
+        dayLabel: new Intl.DateTimeFormat(locale, {
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+        }),
+        date: new Intl.DateTimeFormat(locale, {
+            month: '2-digit',
+            day: '2-digit',
+            year: 'numeric'
+        }),
+        time: new Intl.DateTimeFormat(locale, {
+            hour: 'numeric',
+            minute: '2-digit'
+        })
+    };
+
+    return dateFormatters;
+}
 
 function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -85,21 +104,22 @@ function timestampLabelFor(message) {
         return message.timestamp_label || '';
     }
 
+    const { date, time } = getDateFormatters();
     const createdAt = new Date(message.created_at_iso);
-    const timeLabel = TIME_FORMAT.format(createdAt);
+    const timeLabel = time.format(createdAt);
     const dayDifference = Math.round(
         (startOfDay(new Date()) - startOfDay(createdAt)) / MS_PER_DAY
     );
 
     if (dayDifference === 0) {
-        return `Today at ${timeLabel}`;
+        return t('chat.today_at', { time: timeLabel });
     }
 
     if (dayDifference === 1) {
-        return `Yesterday at ${timeLabel}`;
+        return t('chat.yesterday_at', { time: timeLabel });
     }
 
-    return `${DATE_FORMAT.format(createdAt)} ${timeLabel}`;
+    return `${date.format(createdAt)} ${timeLabel}`;
 }
 
 function microTimeFor(message) {
@@ -107,7 +127,23 @@ function microTimeFor(message) {
         return message.micro_time || '';
     }
 
-    return TIME_FORMAT.format(new Date(message.created_at_iso));
+    return getDateFormatters().time.format(new Date(message.created_at_iso));
+}
+
+function buildTypingNamesFragment(names) {
+    const fragment = document.createDocumentFragment();
+
+    names.forEach((name, nameIndex) => {
+        if (nameIndex > 0) {
+            fragment.append(', ');
+        }
+
+        const nameElement = document.createElement('strong');
+        nameElement.textContent = name;
+        fragment.append(nameElement);
+    });
+
+    return fragment;
 }
 
 function createActionButton(label, icon) {
@@ -164,6 +200,82 @@ function createSafeContentFragment(rawText, pattern) {
     return fragment;
 }
 
+function watchLongPress(container, scrollElement, onLongPress) {
+    let pressTimerId = null;
+    let pressStart = null;
+    let hasFiredPress = false;
+
+    const cancelPress = () => {
+        window.clearTimeout(pressTimerId);
+        pressTimerId = null;
+        pressStart = null;
+    };
+
+    container.addEventListener('pointerdown', (pointerEvent) => {
+        const rowElement = pointerEvent.target.closest('.chat-message-row');
+        const isTouchPress = pointerEvent.pointerType === 'touch';
+        const isEditing = pointerEvent.target.closest('input') !== null;
+
+        cancelPress();
+        hasFiredPress = false;
+
+        if (! rowElement || ! isTouchPress || isEditing || ! isPhoneView()) {
+            return;
+        }
+
+        pressStart = { x: pointerEvent.clientX, y: pointerEvent.clientY };
+        pressTimerId = window.setTimeout(() => {
+            pressTimerId = null;
+            hasFiredPress = true;
+            onLongPress(rowElement);
+        }, LONG_PRESS_MS);
+    });
+
+    container.addEventListener('pointermove', (pointerEvent) => {
+        if (pressStart === null) {
+            return;
+        }
+
+        const movedPx = Math.hypot(
+            pointerEvent.clientX - pressStart.x,
+            pointerEvent.clientY - pressStart.y
+        );
+
+        if (movedPx > LONG_PRESS_MOVE_LIMIT_PX) {
+            cancelPress();
+        }
+    });
+
+    container.addEventListener('contextmenu', (contextEvent) => {
+        if (isPhoneView() && contextEvent.target.closest('.chat-message-row')) {
+            contextEvent.preventDefault();
+        }
+    });
+
+    document.addEventListener('pointerdown', () => {
+        hasFiredPress = false;
+    }, true);
+
+    document.addEventListener('mousedown', (mouseEvent) => {
+        if (hasFiredPress) {
+            mouseEvent.preventDefault();
+            mouseEvent.stopPropagation();
+        }
+    }, true);
+
+    document.addEventListener('click', (clickEvent) => {
+        if (hasFiredPress) {
+            hasFiredPress = false;
+            clickEvent.preventDefault();
+            clickEvent.stopPropagation();
+        }
+    }, true);
+
+    document.addEventListener('pointerup', cancelPress);
+    document.addEventListener('pointercancel', cancelPress);
+    scrollElement.addEventListener('scroll', cancelPress);
+}
+
 function generateNonce() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') {
         return window.crypto.randomUUID();
@@ -209,7 +321,7 @@ export function initChat() {
     const authUserMeta = document.querySelector('meta[name="auth-user-id"]');
     const authUsernameMeta = document.querySelector('meta[name="auth-username"]');
     const authUserId = Number(authUserMeta?.getAttribute('content') || 0);
-    const authUsername = authUsernameMeta?.getAttribute('content') || 'You';
+    const authUsername = authUsernameMeta?.getAttribute('content') || t('chat.you');
     const authDisplayNameMeta = document.querySelector('meta[name="auth-display-name"]');
     const authDisplayName = authDisplayNameMeta?.getAttribute('content') || authUsername;
     const authAvatarMeta = document.querySelector('meta[name="auth-avatar-url"]');
@@ -333,22 +445,27 @@ export function initChat() {
 
     const renderTypingIndicator = () => {
         const names = Array.from(state.typingUsers.values()).map((entry) => entry.username);
+
+        if (names.length === 0) {
+            typingIndicator.replaceChildren();
+            return;
+        }
+
+        const template = names.length === 1
+            ? t('chat.typing_single', { names: TYPING_NAMES_TOKEN })
+            : t('chat.typing_multiple', { names: TYPING_NAMES_TOKEN });
+        const parts = template.split(TYPING_NAMES_TOKEN);
         const fragment = document.createDocumentFragment();
 
-        names.forEach((name, nameIndex) => {
-            if (nameIndex > 0) {
-                fragment.append(', ');
+        parts.forEach((part, partIndex) => {
+            if (part) {
+                fragment.append(part);
             }
 
-            const nameElement = document.createElement('strong');
-            nameElement.textContent = name;
-            fragment.append(nameElement);
+            if (partIndex < parts.length - 1) {
+                fragment.append(buildTypingNamesFragment(names));
+            }
         });
-
-        if (names.length > 0) {
-            const verbPhrase = names.length === 1 ? ' is typing...' : ' are typing...';
-            fragment.append(verbPhrase);
-        }
 
         typingIndicator.replaceChildren(fragment);
     };
@@ -479,7 +596,7 @@ export function initChat() {
     };
 
     const buildReactionAddButton = (message) => {
-        const addButton = createActionButton('Add reaction', ACTION_ICONS.react);
+        const addButton = createActionButton(t('chat.add_reaction'), ACTION_ICONS.react);
         addButton.className = 'chat-reaction-pill chat-reaction-add';
         addButton.setAttribute('data-react-trigger', '');
 
@@ -542,7 +659,7 @@ export function initChat() {
 
         const hint = document.createElement('div');
         hint.className = 'small text-secondary mt-1';
-        hint.textContent = 'Press Enter to save, Esc to cancel.';
+        hint.textContent = t('chat.edit_hint');
 
         contentContainer.appendChild(editInput);
         contentContainer.appendChild(hint);
@@ -679,7 +796,7 @@ export function initChat() {
     };
 
     const buildReactAction = (message) => {
-        const reactBtn = createActionButton('React', ACTION_ICONS.react);
+        const reactBtn = createActionButton(t('chat.react'), ACTION_ICONS.react);
         reactBtn.setAttribute('data-react-trigger', '');
 
         reactBtn.addEventListener('click', () => {
@@ -691,30 +808,36 @@ export function initChat() {
         return reactBtn;
     };
 
+    const startReply = (message) => {
+        state.replyTo = message;
+        replyAuthorEl.textContent = message.author.display_name;
+        replySnippetEl.textContent = (message.content || '').slice(0, 70);
+        replyBar.classList.remove('d-none');
+        replyBar.classList.add('d-flex');
+        inputElement.focus();
+    };
+
     const buildReplyAction = (message) => {
-        const replyBtn = createActionButton('Reply', ACTION_ICONS.reply);
+        const replyBtn = createActionButton(t('chat.reply'), ACTION_ICONS.reply);
 
         replyBtn.addEventListener('click', () => {
-            state.replyTo = message;
-            replyAuthorEl.textContent = message.author.display_name;
-            replySnippetEl.textContent = (message.content || '').slice(0, 70);
-            replyBar.classList.remove('d-none');
-            replyBar.classList.add('d-flex');
-            inputElement.focus();
+            startReply(message);
         });
 
         return replyBtn;
     };
 
+    const copyMessageText = (message) => navigator.clipboard.writeText(message.content || '');
+
     const buildCopyAction = (message) => {
-        const copyBtn = createActionButton('Copy', ACTION_ICONS.copy);
+        const copyBtn = createActionButton(t('chat.copy'), ACTION_ICONS.copy);
 
         copyBtn.addEventListener('click', async () => {
             try {
-                await navigator.clipboard.writeText(message.content || '');
-                setActionLabel(copyBtn, 'Copied', ACTION_ICONS.copied);
+                await copyMessageText(message);
+                setActionLabel(copyBtn, t('chat.copied'), ACTION_ICONS.copied);
                 window.setTimeout(() => {
-                    setActionLabel(copyBtn, 'Copy', ACTION_ICONS.copy);
+                    setActionLabel(copyBtn, t('chat.copy'), ACTION_ICONS.copy);
                 }, COPIED_RESET_MS);
             } catch (error) {
                 showErrorToast(error);
@@ -724,23 +847,31 @@ export function initChat() {
         return copyBtn;
     };
 
+    const speakMessage = (message) => {
+        if ('speechSynthesis' in window && message.content) {
+            window.speechSynthesis.cancel();
+            const spokenText = t('chat.tts_utterance', {
+                author: message.author.display_name,
+                content: message.content
+            });
+            const utterance = new SpeechSynthesisUtterance(spokenText);
+            utterance.lang = getIntlLocale();
+            window.speechSynthesis.speak(utterance);
+        }
+    };
+
     const buildSpeakAction = (message) => {
-        const speakBtn = createActionButton('TTS', ACTION_ICONS.speak);
+        const speakBtn = createActionButton(t('chat.tts'), ACTION_ICONS.speak);
 
         speakBtn.addEventListener('click', () => {
-            if ('speechSynthesis' in window && message.content) {
-                window.speechSynthesis.cancel();
-                const spokenText = `${message.author.display_name} says ${message.content}`;
-                const utterance = new SpeechSynthesisUtterance(spokenText);
-                window.speechSynthesis.speak(utterance);
-            }
+            speakMessage(message);
         });
 
         return speakBtn;
     };
 
     const buildEditAction = (message, contentContainer) => {
-        const editBtn = createActionButton('Edit', ACTION_ICONS.edit);
+        const editBtn = createActionButton(t('chat.edit'), ACTION_ICONS.edit);
 
         editBtn.addEventListener('click', () => {
             startInlineEdit(message, contentContainer);
@@ -749,20 +880,24 @@ export function initChat() {
         return editBtn;
     };
 
+    const requestDelete = (message) => {
+        state.pendingDeleteId = message.id;
+
+        if (deletePreviewEl) {
+            deletePreviewEl.textContent = message.content || t('chat.attachment_message');
+        }
+
+        if (deleteModalEl) {
+            window.BootstrapUI.Modal.getOrCreateInstance(deleteModalEl).show();
+        }
+    };
+
     const buildDeleteAction = (message) => {
-        const deleteBtn = createActionButton('Delete', ACTION_ICONS.delete);
+        const deleteBtn = createActionButton(t('chat.delete'), ACTION_ICONS.delete);
         deleteBtn.classList.add('text-danger');
 
         deleteBtn.addEventListener('click', () => {
-            state.pendingDeleteId = message.id;
-
-            if (deletePreviewEl) {
-                deletePreviewEl.textContent = message.content || '(Attachment message)';
-            }
-
-            if (deleteModalEl) {
-                window.BootstrapUI.Modal.getOrCreateInstance(deleteModalEl).show();
-            }
+            requestDelete(message);
         });
 
         return deleteBtn;
@@ -783,7 +918,7 @@ export function initChat() {
     };
 
     const buildPinAction = (message) => {
-        const label = message.is_pinned ? 'Unpin message' : 'Pin message';
+        const label = message.is_pinned ? t('chat.unpin_message') : t('chat.pin_message');
         const icon = message.is_pinned ? ACTION_ICONS.unpin : ACTION_ICONS.pin;
         const button = createActionButton(label, icon);
 
@@ -794,6 +929,25 @@ export function initChat() {
         return button;
     };
 
+    const canPinMessages = () => state.targetType === 'chat_room' || state.canPin;
+
+    const canEditMessage = (message) => message.author.id === authUserId;
+
+    const canDeleteMessage = (message) => {
+        return message.author.id === authUserId || state.canDeleteOthers;
+    };
+
+    const buildMoreAction = (message) => {
+        const moreBtn = createActionButton(t('chat.more'), ACTION_ICONS.more);
+        moreBtn.classList.add('chat-action-more');
+
+        moreBtn.addEventListener('click', () => {
+            openMessageSheet(message);
+        });
+
+        return moreBtn;
+    };
+
     const buildActionBar = (message, contentContainer) => {
         const actionBar = document.createElement('div');
         actionBar.className = 'chat-action-bar';
@@ -802,17 +956,19 @@ export function initChat() {
         actionBar.appendChild(buildCopyAction(message));
         actionBar.appendChild(buildSpeakAction(message));
 
-        if (state.targetType === 'chat_room' || state.canPin) {
+        if (canPinMessages()) {
             actionBar.appendChild(buildPinAction(message));
         }
 
-        if (message.author.id === authUserId) {
+        if (canEditMessage(message)) {
             actionBar.appendChild(buildEditAction(message, contentContainer));
         }
 
-        if (message.author.id === authUserId || state.canDeleteOthers) {
+        if (canDeleteMessage(message)) {
             actionBar.appendChild(buildDeleteAction(message));
         }
+
+        actionBar.appendChild(buildMoreAction(message));
 
         return actionBar;
     };
@@ -825,7 +981,7 @@ export function initChat() {
         if (message.edited_at) {
             const editedTag = document.createElement('span');
             editedTag.className = 'chat-edited-tag';
-            editedTag.textContent = '(edited)';
+            editedTag.textContent = t('chat.edited_tag');
             contentContainer.appendChild(editedTag);
         }
 
@@ -876,7 +1032,7 @@ export function initChat() {
             const dismissButton = document.createElement('button');
             dismissButton.type = 'button';
             dismissButton.className = 'btn btn-link p-0 text-decoration-none chat-send-error';
-            dismissButton.textContent = `Failed to send: ${message.sendError} (click to dismiss)`;
+            dismissButton.textContent = t('chat.failed_to_send', { error: message.sendError });
             dismissButton.addEventListener('click', () => {
                 removeMessage(message);
             });
@@ -910,7 +1066,7 @@ export function initChat() {
         divider.className = 'chat-date-divider';
 
         const label = document.createElement('span');
-        label.textContent = DAY_LABEL_FORMAT.format(createdAtOf(message));
+        label.textContent = getDateFormatters().dayLabel.format(createdAtOf(message));
         divider.appendChild(label);
 
         return divider;
@@ -921,7 +1077,7 @@ export function initChat() {
         divider.className = 'chat-new-divider';
 
         const label = document.createElement('span');
-        label.textContent = 'New';
+        label.textContent = t('chat.new_divider');
         divider.appendChild(label);
 
         return divider;
@@ -967,7 +1123,7 @@ export function initChat() {
         if (state.messages.length === 0) {
             const emptyState = document.createElement('div');
             emptyState.className = 'chat-empty-state';
-            emptyState.textContent = 'No messages yet. Start the conversation below!';
+            emptyState.textContent = t('chat.no_messages');
             listElement.appendChild(emptyState);
             return;
         }
@@ -1160,9 +1316,10 @@ export function initChat() {
                 }
             }
         } catch (error) {
-            listElement.innerHTML = `
-                <div class="alert alert-danger small">Unable to load messages.</div>
-            `;
+            const errorAlert = document.createElement('div');
+            errorAlert.className = 'alert alert-danger small';
+            errorAlert.textContent = t('chat.unable_to_load');
+            listElement.replaceChildren(errorAlert);
         } finally {
             skeletonElement.classList.add('d-none');
         }
@@ -1324,7 +1481,7 @@ export function initChat() {
                 }, TYPING_TTL_MS);
 
                 state.typingUsers.set(whisperPayload.user_id, {
-                    username: whisperPayload.username || 'Someone',
+                    username: whisperPayload.username || t('chat.someone'),
                     timerId
                 });
                 renderTypingIndicator();
@@ -1367,6 +1524,153 @@ export function initChat() {
             attachmentBar.appendChild(chip);
         });
     };
+
+    const sheetElement = document.getElementById('messageActionsSheet');
+    const sheetBody = sheetElement?.querySelector('[data-message-actions-body]') || null;
+    let pendingSheetAction = null;
+
+    const chooseSheetAction = (action) => {
+        pendingSheetAction = action;
+        Offcanvas.getOrCreateInstance(sheetElement).hide();
+    };
+
+    const createSheetItem = (label, icon, action, { isDanger = false } = {}) => {
+        const item = document.createElement('button');
+        const labelElement = document.createElement('span');
+        item.type = 'button';
+        item.className = 'phone-sheet-item';
+        item.classList.toggle('is-danger', isDanger);
+        item.innerHTML = icon;
+        labelElement.textContent = label;
+        item.appendChild(labelElement);
+
+        item.addEventListener('click', () => {
+            chooseSheetAction(action);
+        });
+
+        return item;
+    };
+
+    const createSheetReaction = (label, face, action) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'phone-sheet-reaction';
+        button.setAttribute('aria-label', label);
+        button.innerHTML = face;
+
+        button.addEventListener('click', () => {
+            chooseSheetAction(action);
+        });
+
+        return button;
+    };
+
+    const openReactionPicker = (message) => {
+        const rowElement = rowFor(message);
+
+        if (! rowElement) {
+            return;
+        }
+
+        toggleEmojiPicker(rowElement, (emoji) => {
+            toggleReaction(message, emoji);
+        });
+    };
+
+    const buildSheetReactions = (message) => {
+        const reactionsRow = document.createElement('div');
+        reactionsRow.className = 'phone-sheet-reactions';
+
+        QUICK_REACTIONS.forEach((emoji) => {
+            reactionsRow.appendChild(createSheetReaction(emoji, emoji, () => {
+                toggleReaction(message, emoji);
+            }));
+        });
+
+        reactionsRow.appendChild(createSheetReaction(
+            t('chat.add_reaction'),
+            ACTION_ICONS.react,
+            () => openReactionPicker(message)
+        ));
+
+        return reactionsRow;
+    };
+
+    const copyFromSheet = async (message) => {
+        try {
+            await copyMessageText(message);
+            showSuccessToast(t('chat.copied'));
+        } catch (error) {
+            showErrorToast(error);
+        }
+    };
+
+    const editFromSheet = (message) => {
+        const contentContainer = rowFor(message)?.querySelector('.chat-message-content');
+
+        if (contentContainer) {
+            startInlineEdit(message, contentContainer);
+        }
+    };
+
+    const buildSheetItems = (message) => {
+        const items = [];
+        const addItem = (label, icon, action, options) => {
+            items.push(createSheetItem(label, icon, action, options));
+        };
+
+        addItem(t('chat.reply'), ACTION_ICONS.reply, () => startReply(message));
+
+        if (canEditMessage(message)) {
+            addItem(t('chat.edit'), ACTION_ICONS.edit, () => editFromSheet(message));
+        }
+
+        addItem(t('chat.copy_text'), ACTION_ICONS.copy, () => copyFromSheet(message));
+        addItem(t('chat.tts'), ACTION_ICONS.speak, () => speakMessage(message));
+
+        if (canPinMessages()) {
+            const pinLabel = message.is_pinned ? t('chat.unpin_message') : t('chat.pin_message');
+            const pinIcon = message.is_pinned ? ACTION_ICONS.unpin : ACTION_ICONS.pin;
+            addItem(pinLabel, pinIcon, () => togglePin(message));
+        }
+
+        if (canDeleteMessage(message)) {
+            addItem(t('chat.delete'), ACTION_ICONS.delete, () => requestDelete(message), {
+                isDanger: true
+            });
+        }
+
+        return items;
+    };
+
+    const openMessageSheet = (message) => {
+        if (! sheetElement || typeof message.id !== 'number') {
+            return;
+        }
+
+        sheetBody.replaceChildren(buildSheetReactions(message), ...buildSheetItems(message));
+        Offcanvas.getOrCreateInstance(sheetElement).show();
+    };
+
+    const messageForRow = (rowElement) => {
+        const messageId = rowElement.getAttribute('data-message-id');
+
+        return state.messages.find((item) => String(item.id) === messageId);
+    };
+
+    sheetElement?.addEventListener('hidden.bs.offcanvas', () => {
+        const action = pendingSheetAction;
+        pendingSheetAction = null;
+        action?.();
+    });
+
+    watchLongPress(listElement, feedElement, (rowElement) => {
+        const message = messageForRow(rowElement);
+
+        if (message) {
+            openMessageSheet(message);
+        }
+    });
 
     uploadBtn.addEventListener('click', () => {
         fileInput.click();
@@ -1565,7 +1869,7 @@ export function initChat() {
             isOptimistic: true,
             content: textValue,
             created_at_ts: Math.floor(Date.now() / 1000),
-            timestamp_label: 'Sending...',
+            timestamp_label: t('chat.sending'),
             micro_time: '',
             edited_at: null,
             reply_to: state.replyTo
@@ -1613,7 +1917,7 @@ export function initChat() {
 
             if (failedMessage) {
                 failedMessage.sendError = errorMessageFrom(error);
-                failedMessage.timestamp_label = 'Not sent';
+                failedMessage.timestamp_label = t('chat.not_sent');
                 refreshMessage(failedMessage);
             }
         }
@@ -1657,7 +1961,9 @@ export function initChat() {
         markConversationOpened();
 
         if (channelName) {
-            inputElement.placeholder = `Message #${channelName}`;
+            inputElement.placeholder = t('chat.message_channel_placeholder', {
+                channel: channelName
+            });
         }
 
         if (targetType === 'channel') {
@@ -1676,7 +1982,15 @@ export function initChat() {
         aroundMessageId = null
     ) => {
         if (url) {
-            window.history.pushState({ targetType, targetId, channelName }, '', url);
+            window.history.pushState(
+                { targetType, targetId, channelName, phoneScreen: 'main', isPhonePush: true },
+                '',
+                url
+            );
+        }
+
+        if (isPhoneView()) {
+            showPhoneScreen('main', { shouldPush: false });
         }
 
         await showTarget(targetType, targetId, channelName, aroundMessageId);
@@ -1686,6 +2000,13 @@ export function initChat() {
         const historyState = popEvent.state;
 
         if (! historyState || ! historyState.targetType) {
+            return;
+        }
+
+        const isCurrentTarget = historyState.targetType === state.targetType
+            && Number(historyState.targetId) === state.targetId;
+
+        if (isCurrentTarget) {
             return;
         }
 

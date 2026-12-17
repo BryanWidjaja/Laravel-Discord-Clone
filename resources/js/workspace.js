@@ -1,3 +1,6 @@
+import { getIntlLocale, t } from './i18n';
+import { isPhoneView, syncPhoneDetails } from './phone-view';
+import { initServerSearchExpand } from './server-search';
 import { isShownOffline } from './presence';
 import { showErrorToast, showLinkToast, showSuccessToast } from './toast';
 import { channelUnreadKey, markUnread, renderUnreadMarkers, roomUnreadKey } from './unread';
@@ -7,13 +10,8 @@ const PRESENCE_REFRESH_DELAY_MS = 500;
 const STALE_PRESENCE_RECHECK_MS = 185000;
 const MEMBER_LIST_HIDDEN_CLASS = 'is-member-list-hidden';
 const MEMBER_LIST_STORAGE_KEY = 'discord-member-list-hidden';
-const SEARCH_RESULT_TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23'
-});
+const MEMBER_OVERLAY_CLASS = 'is-member-overlay-open';
+const DESKTOP_MEDIA_QUERY = '(min-width: 992px)';
 const MEMBER_PANEL_SELECTOR = '.workspace-right-panel';
 const FRIENDS_PAGE_SECTIONS = [
     '#onlineFriendsList',
@@ -33,6 +31,20 @@ const CHAT_ROOM_PAGE_SECTIONS = [
 ];
 
 let isLeavingPage = false;
+let searchResultTimeFormat = null;
+
+function getSearchResultTimeFormat() {
+    if (searchResultTimeFormat === null) {
+        searchResultTimeFormat = new Intl.DateTimeFormat(getIntlLocale(), {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit'
+        });
+    }
+
+    return searchResultTimeFormat;
+}
 
 function initFriendSearchFilters() {
     const searchInputs = document.querySelectorAll('[data-friend-search]');
@@ -237,10 +249,10 @@ function initEmailRevealToggle() {
 
         if (isRevealed) {
             displayElement.textContent = displayElement.getAttribute('data-real-email') || '';
-            revealButton.textContent = 'Hide';
+            revealButton.textContent = t('workspace.hide');
         } else {
             displayElement.textContent = displayElement.getAttribute('data-masked-email') || '';
-            revealButton.textContent = 'Reveal';
+            revealButton.textContent = t('workspace.reveal');
         }
     });
 }
@@ -256,9 +268,9 @@ function initInviteModalControls() {
             if (linkInput.value) {
                 try {
                     await navigator.clipboard.writeText(linkInput.value);
-                    copyButton.textContent = 'Copied!';
+                    copyButton.textContent = t('workspace.copied');
                     window.setTimeout(() => {
-                        copyButton.textContent = 'Copy';
+                        copyButton.textContent = t('workspace.copy');
                     }, 1800);
                 } catch (error) {
                     linkInput.select();
@@ -294,6 +306,10 @@ function initInviteModalControls() {
     }
 }
 
+function isDesktopWidth() {
+    return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
 function initMemberListToggle() {
     const toggleButton = document.querySelector('[data-member-toggle]');
 
@@ -308,7 +324,23 @@ function initMemberListToggle() {
 
     applyVisibility(window.localStorage.getItem(MEMBER_LIST_STORAGE_KEY) === 'true');
 
+    if (! isDesktopWidth()) {
+        toggleButton.setAttribute('aria-pressed', 'false');
+    }
+
     toggleButton.addEventListener('click', () => {
+        if (isPhoneView()) {
+            return;
+        }
+
+        if (! isDesktopWidth()) {
+            const isOverlayOpen = document.body.classList.toggle(MEMBER_OVERLAY_CLASS);
+
+            toggleButton.setAttribute('aria-pressed', String(isOverlayOpen));
+
+            return;
+        }
+
         const isHidden = ! document.body.classList.contains(MEMBER_LIST_HIDDEN_CLASS);
 
         window.localStorage.setItem(MEMBER_LIST_STORAGE_KEY, String(isHidden));
@@ -352,9 +384,10 @@ function initServerSearch() {
                 resultsBox.classList.remove('d-none');
 
                 if (items.length === 0) {
-                    resultsBox.innerHTML = `
-                        <div class="small text-secondary p-2">No matching messages found.</div>
-                    `;
+                    const emptyResult = document.createElement('div');
+                    emptyResult.className = 'small text-secondary p-2';
+                    emptyResult.textContent = t('workspace.no_matching_messages');
+                    resultsBox.replaceChildren(emptyResult);
                     return;
                 }
 
@@ -369,7 +402,7 @@ function initServerSearch() {
                     const metaLine = document.createElement('div');
                     metaLine.className = 'small fw-semibold text-primary';
                     const createdLabel = item.created_at_iso
-                        ? SEARCH_RESULT_TIME_FORMAT.format(new Date(item.created_at_iso))
+                        ? getSearchResultTimeFormat().format(new Date(item.created_at_iso))
                         : '';
                     const metaParts = [
                         `#${item.channel_name}`,
@@ -432,30 +465,6 @@ function initAjaxChannelSwitching() {
     });
 }
 
-function initSidebarToggle() {
-    const toggleButton = document.querySelector('[data-sidebar-toggle]');
-    const sidebarElement = document.querySelector('#contextSidebar');
-
-    if (! toggleButton || ! sidebarElement) {
-        return;
-    }
-
-    const setSidebarOpen = (isOpen) => {
-        sidebarElement.classList.toggle('is-open', isOpen);
-        toggleButton.setAttribute('aria-expanded', String(isOpen));
-    };
-
-    toggleButton.addEventListener('click', () => {
-        setSidebarOpen(! sidebarElement.classList.contains('is-open'));
-    });
-
-    sidebarElement.addEventListener('click', (clickEvent) => {
-        if (clickEvent.target.closest('a')) {
-            setSidebarOpen(false);
-        }
-    });
-}
-
 async function refreshSections(pageUrl, selectors) {
     if (isLeavingPage) {
         return null;
@@ -475,6 +484,7 @@ async function refreshSections(pageUrl, selectors) {
 
     document.title = freshDocument.title;
     renderUnreadMarkers();
+    syncPhoneDetails();
 
     return freshDocument;
 }
@@ -617,7 +627,7 @@ function initMentionToastListener() {
         }
 
         showLinkToast(
-            `Mentioned by ${detail.sender_name || 'Someone'}`,
+            t('workspace.mentioned_by', { name: detail.sender_name || t('workspace.someone') }),
             detail.snippet || '',
             detail.jump_url || '#'
         );
@@ -662,7 +672,7 @@ function initFriendUpdateListener() {
 
         if (detail.action === 'received') {
             showLinkToast(
-                'New friend request',
+                t('workspace.new_friend_request'),
                 `${detail.from_display_name} (${detail.from_handle})`,
                 FRIENDS_PAGE_URL
             );
@@ -670,8 +680,11 @@ function initFriendUpdateListener() {
 
         if (detail.action === 'accepted') {
             showLinkToast(
-                'Friend request accepted',
-                `${detail.by_display_name} (${detail.by_handle}) is now your friend.`,
+                t('workspace.friend_request_accepted'),
+                t('workspace.now_your_friend', {
+                    name: detail.by_display_name,
+                    handle: detail.by_handle
+                }),
                 FRIENDS_PAGE_URL
             );
         }
@@ -747,9 +760,9 @@ export function initWorkspace() {
     initEmailRevealToggle();
     initInviteModalControls();
     initServerSearch();
+    initServerSearchExpand();
     initMemberListToggle();
     initAjaxChannelSwitching();
-    initSidebarToggle();
     initServerChangeListener();
     initUnreadTracking();
     initMentionToastListener();

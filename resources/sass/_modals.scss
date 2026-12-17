@@ -148,6 +148,10 @@
     color: var(--discord-text-strong);
 }
 
+.user-modal-content {
+    overflow: hidden;
+}
+
 .user-modal-banner {
     height: 110px;
     background-color: var(--discord-brand);
@@ -234,4 +238,131 @@
     width: 32px;
     height: 32px;
     font-size: 0.75rem;
+}
+
+@include phone {
+    .modal {
+        height: 100dvh;
+    }
+
+    .modal .modal-dialog {
+        max-width: none;
+        margin-right: 16px;
+        margin-left: 16px;
+    }
+
+    .modal-header .btn-close {
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px auto;
+    }
+
+    .modal .form-control,
+    .modal .form-select,
+    .modal .auth-input.form-control-sm {
+        font-size: 16px;
+    }
+
+    .modal .auth-input,
+    .modal .auth-input.form-control-sm {
+        min-height: 44px;
+    }
+
+    .modal-footer .btn {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .modal .nav-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .modal .nav-tabs .nav-link {
+        min-height: 44px;
+        white-space: nowrap;
+    }
+
+    #serverSettingsModal,
+    #createServerModal,
+    #imageCropperModal,
+    #createChatRoomModal,
+    #groupSettingsModal,
+    #createChannelModal,
+    #invitePeopleModal {
+        .modal-dialog {
+            height: 100%;
+            min-height: 0;
+            margin: 0;
+        }
+
+        .modal-content {
+            height: 100%;
+            border: 0;
+            border-radius: 0;
+        }
+
+        .modal-content > form {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .modal-header {
+            padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+        }
+
+        .modal-body {
+            min-height: 0;
+            padding: 0 16px 16px;
+            overflow-y: auto;
+        }
+
+        .modal-footer {
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        }
+    }
+
+    #userDetailModal {
+        &.fade .modal-dialog {
+            transform: translateY(100%);
+        }
+
+        &.show .modal-dialog {
+            transform: none;
+        }
+
+        .modal-dialog {
+            align-items: flex-end;
+            min-height: 100%;
+            margin: 0;
+        }
+
+        .modal-content {
+            max-height: 90dvh;
+            border-right: 0;
+            border-bottom: 0;
+            border-left: 0;
+            border-radius: 16px 16px 0 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .btn-close {
+            width: 44px;
+            height: 44px;
+            margin: 0;
+        }
+
+        [data-user-modal-body] {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+    }
+
+    .cropper-canvas-frame {
+        height: auto;
+        aspect-ratio: 440 / 280;
+    }
 }

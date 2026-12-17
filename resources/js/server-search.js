@@ -1,27 +1,38 @@
+import { getIntlLocale, t } from './i18n';
 import { errorMessageFrom, showErrorToast } from './toast';
 
 const SEARCH_OPEN_CLASS = 'is-server-search-open';
+const SEARCH_EXPANDED_CLASS = 'is-expanded';
 const OVERLAY_MEDIA_QUERY = '(max-width: 991.98px)';
 const MS_PER_DAY = 86400000;
 const AVATAR_SIZE_PX = 40;
 const REPLY_AVATAR_SIZE_PX = 16;
 const COMPACT_PAGINATION_THRESHOLD = 5;
 const IGNORED_CARD_CLICK_SELECTOR = 'a, button, video, audio, .server-search-attachment-image';
-const EMPTY_RESULTS_MESSAGE = 'We searched far and wide. Unfortunately, no results were found.';
 
-const RESULT_COUNT_FORMAT = new Intl.NumberFormat('en-US');
+let formatters = null;
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-    month: '2-digit',
-    day: '2-digit',
-    year: 'numeric'
-});
+function getFormatters() {
+    if (formatters !== null) {
+        return formatters;
+    }
 
-const TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-});
+    const locale = getIntlLocale();
+    formatters = {
+        number: new Intl.NumberFormat(locale),
+        date: new Intl.DateTimeFormat(locale, {
+            month: '2-digit',
+            day: '2-digit',
+            year: 'numeric'
+        }),
+        time: new Intl.DateTimeFormat(locale, {
+            hour: 'numeric',
+            minute: '2-digit'
+        })
+    };
+
+    return formatters;
+}
 
 function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -56,28 +67,29 @@ function formatSearchTimestamp(createdAtIso) {
         return '';
     }
 
-    const timeLabel = TIME_FORMAT.format(createdAt);
+    const { date, time } = getFormatters();
+    const timeLabel = time.format(createdAt);
     const dayDifference = Math.round(
         (startOfDay(new Date()) - startOfDay(createdAt)) / MS_PER_DAY
     );
 
     if (dayDifference === 0) {
-        return `Today at ${timeLabel}`;
+        return t('search.today_at', { time: timeLabel });
     }
 
     if (dayDifference === 1) {
-        return `Yesterday at ${timeLabel}`;
+        return t('search.yesterday_at', { time: timeLabel });
     }
 
-    return `${DATE_FORMAT.format(createdAt)} ${timeLabel}`;
+    return `${date.format(createdAt)} ${timeLabel}`;
 }
 
 function formatResultCount(total) {
     if (total === 1) {
-        return '1 Result';
+        return t('search.one_result');
     }
 
-    return `${RESULT_COUNT_FORMAT.format(total)} Results`;
+    return t('search.many_results', { count: getFormatters().number.format(total) });
 }
 
 function isCanceledError(error) {
@@ -330,7 +342,7 @@ function buildResultCard(item, query, onJump) {
     jumpLink.className = 'server-search-jump';
     jumpLink.setAttribute('data-search-result-jump', '');
     jumpLink.href = safeUrl(item.jump_url);
-    jumpLink.textContent = 'Jump';
+    jumpLink.textContent = t('search.jump');
     jumpLink.addEventListener('click', (clickEvent) => {
         clickEvent.stopPropagation();
         onJump(item, clickEvent);
@@ -455,7 +467,7 @@ function createPageButton(pageNumber, isActive, onSelectPage) {
     button.type = 'button';
     button.className = 'server-search-page-btn';
     button.setAttribute('data-search-page', String(pageNumber));
-    button.setAttribute('aria-label', `Page ${pageNumber}`);
+    button.setAttribute('aria-label', t('search.page_aria', { page: pageNumber }));
     button.textContent = String(pageNumber);
 
     if (isActive) {
@@ -497,9 +509,9 @@ function renderPagination(paginationElement, currentPage, lastPage, onSelectPage
     }
 
     const prevButton = createBoundaryNavButton({
-        label: '< Previous',
+        label: t('search.previous'),
         attributeName: 'data-search-page-prev',
-        ariaLabel: 'Go to previous page',
+        ariaLabel: t('search.previous_aria'),
         isDisabled: currentPage <= 1,
         targetPage: currentPage - 1,
         onSelectPage
@@ -510,9 +522,9 @@ function renderPagination(paginationElement, currentPage, lastPage, onSelectPage
     });
 
     const nextButton = createBoundaryNavButton({
-        label: 'Next >',
+        label: t('search.next'),
         attributeName: 'data-search-page-next',
-        ariaLabel: 'Go to next page',
+        ariaLabel: t('search.next_aria'),
         isDisabled: currentPage >= lastPage,
         targetPage: currentPage + 1,
         onSelectPage
@@ -640,7 +652,7 @@ function renderSearchResponse(elements, searchState, responseData, query) {
     };
 
     if (results.length === 0) {
-        renderSearchState(elements, formatResultCount(total), EMPTY_RESULTS_MESSAGE);
+        renderSearchState(elements, formatResultCount(total), t('search.empty_results'));
         renderPagination(elements.paginationElement, currentPage, lastPage, handleSelectPage);
         return;
     }
@@ -670,7 +682,7 @@ function handleSearchFailure(elements, searchState, currentSequence, error) {
     }
 
     searchState.activeController = null;
-    renderSearchState(elements, 'Search failed', errorMessageFrom(error), true);
+    renderSearchState(elements, t('search.search_failed'), errorMessageFrom(error), true);
     showErrorToast(error);
 }
 
@@ -689,8 +701,9 @@ async function runSearch(elements, searchState, query, page) {
     searchState.activeController = controller;
     searchState.activeQuery = query;
 
+    const searchingLabel = t('search.searching');
     openPanel(elements);
-    renderSearchState(elements, 'Searching...', 'Searching...');
+    renderSearchState(elements, searchingLabel, searchingLabel);
 
     try {
         const response = await window.axios.get(searchUrl, {
@@ -759,6 +772,41 @@ function bindPanelAndGlobalEvents(elements, searchState) {
 
     window.addEventListener('discord:close-server-search', () => {
         closePanel(elements, searchState);
+    });
+}
+
+function setSearchExpanded(searchElement, toggleButton, isExpanded) {
+    searchElement.classList.toggle(SEARCH_EXPANDED_CLASS, isExpanded);
+    toggleButton.setAttribute('aria-expanded', String(isExpanded));
+}
+
+export function initServerSearchExpand() {
+    const toggleButton = document.querySelector('[data-server-search-toggle]');
+    const searchElement = document.querySelector('.server-search');
+    const searchInput = searchElement?.querySelector('[data-server-search-input]');
+
+    if (! toggleButton || ! searchInput) {
+        return;
+    }
+
+    toggleButton.addEventListener('click', () => {
+        setSearchExpanded(searchElement, toggleButton, true);
+        searchInput.focus();
+    });
+
+    searchInput.addEventListener('keydown', (keyEvent) => {
+        if (keyEvent.key !== 'Escape') {
+            return;
+        }
+
+        setSearchExpanded(searchElement, toggleButton, false);
+        toggleButton.focus();
+    });
+
+    searchInput.addEventListener('blur', () => {
+        if (searchInput.value.trim() === '') {
+            setSearchExpanded(searchElement, toggleButton, false);
+        }
     });
 }
 
