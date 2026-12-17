@@ -7,7 +7,7 @@
     "require": {
         "php": "^8.2",
         "laravel/framework": "^11.0",
-        "laravel/reverb": "1.4",
+        "laravel/reverb": "1.7",
         "laravel/socialite": "5.16",
         "laravel/tinker": "^2.9",
         "laravel/ui": "4.6"
